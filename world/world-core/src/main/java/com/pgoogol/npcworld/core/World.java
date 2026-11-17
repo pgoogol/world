@@ -32,7 +32,7 @@ import java.util.Set;
 public final class World {
 
     private final WorldConfig config;
-    private final Random random;
+    private Random random;
     private final Board board;
     private final List<Npc> npcs = new ArrayList<>();
     private final List<WorldListener> listeners = new ArrayList<>();
@@ -122,6 +122,14 @@ public final class World {
 
     public RuleSet rules() {
         return rules;
+    }
+
+    /**
+     * Stage 4: a fresh random stream from now on. The judge loads one saved state several times and
+     * reseeds each copy, so the copies differ only in their luck and in the rules they run under.
+     */
+    public void reseed(long seed) {
+        random = new Random(seed);
     }
 
     /** Food in all stores together. */

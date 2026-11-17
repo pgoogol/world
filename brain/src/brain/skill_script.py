@@ -90,6 +90,12 @@ class SkillScriptSettlement:
     def save(self) -> None:
         """The scenario keeps nothing worth saving between runs."""
 
+    def reseed(self, seed: int) -> None:
+        """Stage 4: the judge's copy draws from new streams; what the NPCs remember stays."""
+        self._seed = seed
+        for member in self.members.values():
+            member.rng = npc_rng(seed, member.npc_id)
+
     # --- the scenario: which skill now ----------------------------------------------------------
 
     def choose(self, s: Situation, mask: list[bool]) -> int:

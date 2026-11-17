@@ -71,6 +71,7 @@ Kontrakt żyje tylko w [proto/brain.proto](../proto/brain.proto). Krok 1.1 ustal
 - `NpcView`: `npc_id`, bieżąca `Observation`, nagroda za poprzedni ruch, flagi `died` i `truncated` oraz `final_observation`.
 - `Observation`: 9 pól wokół postaci wierszami (środek to pole pod nią), głód, pragnienie i energia w skali 0–100. Świat wysyła surowe wartości, koduje je mózg.
 - `StepResponse`: lista `NpcAction` (`npc_id`, `Action`).
+- Od etapu 4 `StepRequest` niesie `run_id` (0 to świat główny), przy pierwszym zapytaniu nowej próby `Fork` (`from_run_id`, `seed`) i `finished_run_ids`, czyli próby, których mózgi serwer może zwolnić.
 
 Dwie reguły, o których łatwo zapomnieć:
 
@@ -192,6 +193,10 @@ Wygenerowanego kodu nie commitujemy w żadnym języku.
 102. **Warunki reguł czytane raz, na początku tury.** Pora roku i zapas w magazynach z początku tury decydują, które reguły obowiązują do jej końca. Reguła nie włącza się i nie wyłącza w środku tury, więc kolejność postaci na liście nie zmienia tego, czy reguła działa.
 103. **Reguły poza zapisem stanu.** `WorldState` nie niesie zestawu reguł; sędzia i kronika ustawiają go osobno przez `World.setRules`, bo reguły mają własną historię wersji. Licznik racji jest stanem postaci (`NpcState.rationWindow`, `rationTaken`), więc zapis zrobiony w środku okna racji wznawia się dokładnie. Starsze zapisy bez tych pól wczytują się z zerami.
 104. **Skutki reguł bez losowania.** Żaden skutek nie sięga po generator losowy świata; remisy rozstrzyga kolejność na liście postaci. Dzięki temu reguła, której warunek nie zachodzi, zostawia przebieg co do bajta taki sam jak bez reguł (test w `WorldInstitutionsTest`), a pary przebiegów sędziego różnią się tylko skutkami reguł.
+105. **Sędzia w `world-core`.** `Judge` i `SettlementScore` nie zależą od gRPC ani bazy: dostają konfigurację, zapisany stan i źródło mózgów (`Judge.Brains`). Testy podstawiają mózg w Javie, `JudgeMain` w `world-app` podstawia serwer mózgów (`GrpcTrials`). Punktacja jest stała i żaden skutek reguł jej nie dotyka.
+106. **Próby jako przebiegi jednego serwera.** Kontrakt dostał `run_id`, `fork` i `finished_run_ids` (same nowe numery pól). `RunDispatcher` w serwerze trzyma osobną grupę mózgów na przebieg; `Fork` kopiuje (`deepcopy`) grupę przebiegu źródłowego w chwili pierwszego zapytania, zamraża ją (`freeze`: bez uczenia i zapisu) i przelosowuje (`reseed`). Przebieg 0 to świat główny i nigdy nie znika.
+107. **Przelosowanie po wczytaniu.** `World.reseed` podmienia generator świata, `reseed` mózgów podmienia strumienie postaci i generator sieci. Para prób na jednym ziarnie ma identyczne szczęście, a różne ziarna dają różne przebiegi z tego samego stanu.
+108. **Czytnik reguł z drzewa w `world-core`.** Sprawdzanie kształtu przeszło z `RuleSetJson` do `RuleSetReader`, które czyta mapy i listy z dowolnego parsera. `RuleSetJson` (Jackson, kronika) i `RuleFiles` (SnakeYAML, sędzia) tylko parsują tekst. Jeden kształt formatu i jedna lista błędów dla obu.
 
 ## Co dochodzi później
 

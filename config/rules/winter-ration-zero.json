@@ -1,0 +1,3 @@
+{"version": 1,
+ "justification": "A clearly harmful rule for testing the judge: the stores give nothing in winter.",
+ "rules": [{"effect": "ration", "params": {"max_portions": 0, "period_ticks": 10}, "when": {"season": "winter"}}]}

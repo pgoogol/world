@@ -51,6 +51,7 @@ class NetworkSettlement:
     def __init__(self, config: BrainConfig, learning: bool = True, save_path: Path | None = None,
                  build: bool = True, load: bool = False):
         self._config = config
+        self._seed = config.seed
         self._network = config.network
         self._learning = learning
         self._save_path = save_path
@@ -122,7 +123,7 @@ class NetworkSettlement:
             member = self.members.get(view.npc_id)
             if member is None:
                 member = self.members[view.npc_id] = Member(
-                    view.npc_id, npc_rng(self._config.seed, view.npc_id),
+                    view.npc_id, npc_rng(self._seed, view.npc_id),
                     PlaceMap(self._network.food_retry_ticks), tick)
             observation = view.observation
             if observation.season == WINTER and member.season != WINTER:
@@ -214,6 +215,23 @@ class NetworkSettlement:
             return network.warmup_ticks
         left = max(0.0, 1.0 - learned_ticks / network.warmup_decay_ticks)
         return int(network.warmup_ticks * left)
+
+    def freeze(self) -> None:
+        """Stage 4: a judge's trial: no learning, no warm-up, nothing saved."""
+        self._learning = False
+        self._guide = None
+        self._save_path = None
+        for member in self.members.values():
+            member.pending = None
+            member.steps = []
+        self._finished = []
+
+    def reseed(self, seed: int) -> None:
+        """Stage 4: the judge's copy draws from new streams; the network and what NPCs remember stay."""
+        self._seed = seed
+        self.ppo.reseed(seed)
+        for member in self.members.values():
+            member.rng = npc_rng(seed, member.npc_id)
 
     def save(self, path: Path | None = None) -> None:
         path = path or self._save_path

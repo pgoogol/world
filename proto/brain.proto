@@ -18,6 +18,17 @@ message StepRequest {
   repeated NpcView npcs = 2;
   repeated int32 retired_npc_ids = 3;  // NPCs gone for good since the previous request (old age; from stage 3 any death)
   int32 settlement_id = 4;             // stage 3: one settlement (0); several from stage 5
+  // Stage 4: one brains server serves several copies of a world (the judge's trials). Run 0 is the main
+  // world; every other run starts with a Fork on its first request.
+  int64 run_id = 5;
+  Fork fork = 6;                       // set only on the first request of a new run
+  repeated int64 finished_run_ids = 7; // runs that are over: their brains may be dropped
+}
+
+// Stage 4: a new run starts with a copy of another run's brains as they are now, reseeded.
+message Fork {
+  int64 from_run_id = 1;
+  int64 seed = 2;                      // the copy draws from streams seeded with this, not the original's
 }
 
 // What a single NPC perceives: raw values, the brain does its own encoding.

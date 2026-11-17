@@ -156,6 +156,9 @@ class Ppo:
         self.last_stats = {"steps": count, "mean_return": float(return_t.mean()),
                            "stopped_early": float(self.stopped_early)}
 
+    def reseed(self, seed: int) -> None:
+        self._generator.manual_seed(seed)
+
     def state(self) -> dict:
         return {"network": self.network.state_dict(), "optimizer": self.optimizer.state_dict(),
                 "generator": self._generator.get_state(), "updates": self.updates}

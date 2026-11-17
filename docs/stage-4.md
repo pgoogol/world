@@ -1,6 +1,6 @@
 # Etap 4: Przepisywanie reguł
 
-Status: w toku. Kroki 4.1 i 4.2 są gotowe; następny jest 4.3 (sędzia).
+Status: w toku. Kroki 4.1–4.3 są gotowe; następny jest 4.4 (losowe mutacje).
 
 ## Cel
 
@@ -77,6 +77,29 @@ Reguły tylko przesuwają przedmioty, zmieniają kolejność albo czegoś zabran
 
 Bez reguł świat liczy się tak samo jak w etapie 3: pomiar sieci z odbioru i scenariusza na seedzie 42 dał po zmianie pliki identyczne co do bajta z wcześniejszymi.
 
+## Sędzia
+
+`Judge` w `world-core` porównuje dwie wersje reguł. Z jednego zapisanego stanu dla każdego ziarna wczytuje świat dwa razy, przelosowuje go tym ziarnem (`World.reseed`) i puszcza obie kopie przez `trial_ticks` tur: jedną na obecnych regułach, drugą na kandydacie. Kopie w parze startują z tymi samymi mózgami i tym samym szczęściem, więc różnicę robią reguły. Punktacja (`SettlementScore`) to liczba żyjących plus zapas w magazynach podzielony przez 100; osada, która wymarła, ma zero. Kandydat wygrywa, gdy jest lepszy w co najmniej 6 z 8 par i średnio o co najmniej 1.
+
+Mózgi prób dostarcza serwer mózgów. Kontrakt ma pola `run_id`, `fork` i `finished_run_ids`. Pierwsze zapytanie próby niesie `Fork`, a serwer kopiuje wtedy mózgi świata głównego (run 0) w obecnym stanie, razem z mapami postaci, zamraża je i przelosowuje ziarnem próby. Bez kopii scenariusz startowałby w środku roku z pustymi mapami. Zakończone próby serwer zwalnia.
+
+Uruchomienie: `scripts/judge.py` startuje serwer z mózgami osady (domyślnie scenariusz z kroku 3.10), puszcza świat główny do tury `--at` na obecnych regułach i oddaje sędziemu kandydata z pliku JSON albo YAML (przykłady w `config/rules/`).
+
+Sprawdzenie z kroku 4.3 na scenariuszu z umiejętności: start w turze 1000 (20 postaci, 378 porcji), próby po roku, ziarna 1–8, kandydat „zimą magazyn nie wydaje nic” (`config/rules/winter-ration-zero.json`):
+
+| Ziarno | Bez reguł | Z kandydatem |
+|---|---|---|
+| 1 | 24,00 | 0,00 |
+| 2 | 25,00 | 0,00 |
+| 3 | 26,00 | 0,00 |
+| 4 | 26,00 | 0,00 |
+| 5 | 24,00 | 0,00 |
+| 6 | 24,00 | 0,00 |
+| 7 | 24,00 | 0,00 |
+| 8 | 25,00 | 0,00 |
+
+Werdykt: odrzucony (0 z 8 par, średnio −24,75). Drugie uruchomienie dało te same liczby co do bajta. Jedna decyzja trwa około 160 s. Wyniki bez reguł różnią się między ziarnami, więc przelosowanie po wczytaniu działa: kopie tego samego stanu idą różnymi drogami.
+
 ## Kroki
 
 - [x] **4.1 Specyfikacja i język reguł.** Doprecyzowanie tego dokumentu po pomiarach z etapu 3 (zrobione), schemat JSON, lista warunków i skutków z typami i zakresami parametrów, walidacja, wersjonowanie w bazie.
@@ -87,7 +110,7 @@ Bez reguł świat liczy się tak samo jak w etapie 3: pomiar sieci z odbioru i s
 
   *Gotowe, gdy:* każdy warunek i skutek ma test, a osada bez reguł zachowuje się identycznie jak w etapie 3.
 
-- [ ] **4.3 Sędzia.** Kopia stanu, zmiana ziarna po wczytaniu, dwie wersje reguł, zamrożony mózg, 8 ziaren, stała punktacja. Kontrakt z mózgami dostaje identyfikator przebiegu, żeby jeden serwer obsłużył kilka kopii świata naraz.
+- [x] **4.3 Sędzia.** Kopia stanu, zmiana ziarna po wczytaniu, dwie wersje reguł, zamrożony mózg, 8 ziaren, stała punktacja. Kontrakt z mózgami dostaje identyfikator przebiegu, żeby jeden serwer obsłużył kilka kopii świata naraz.
 
   *Gotowe, gdy:* sędzia dwa razy z rzędu daje ten sam werdykt dla tej samej pary reguł, a regułę wyraźnie szkodliwą (na przykład racja zero porcji zimą) odrzuca.
 

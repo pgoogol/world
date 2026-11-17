@@ -18,6 +18,7 @@ from brain.discovery import DiscoveryMap
 from brain.scripted import ScriptedSettlement
 from brain.group import BrainGroup
 from brain.proto import brain_pb2_grpc
+from brain.runs import RunDispatcher
 from brain.storage import load_brains
 from brain.tuning import FixedSchedule, SelfTuning
 
@@ -114,7 +115,8 @@ def start_server(group: BrainGroup, address: str) -> tuple[grpc.Server, int]:
     """Starts the server and returns it with the bound port (useful when the address ends in :0)."""
     # One worker: requests are handled in order, which keeps runs reproducible.
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=1))
-    brain_pb2_grpc.add_BrainServicer_to_server(BrainService(group), server)
+    # Run 0 is the group itself; the judge's trials get their own copies (stage 4).
+    brain_pb2_grpc.add_BrainServicer_to_server(BrainService(RunDispatcher(group)), server)
     port = server.add_insecure_port(address)
     server.start()
     return server, port

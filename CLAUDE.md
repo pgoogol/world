@@ -160,6 +160,13 @@ uv run --group nn python scripts/train.py --variant network --config ../config/s
 uv run python scripts/winters.py --runs s3-network-eval
 ```
 
+Etap 4, sędzia reguł, w katalogu `brain/`. Skrypt sam startuje serwer mózgów (domyślnie scenariusz z umiejętności, zamrożony), puszcza świat do tury `--at` na obecnych regułach i porównuje kandydata na parach prób. Pliki reguł (JSON albo YAML) są w `config/rules/`:
+
+```
+uv run python scripts/judge.py --candidate ../config/rules/winter-ration-zero.json
+uv run python scripts/judge.py --candidate nowe.json --current obecne.json --at 1000 --seeds 1,2,3,4,5,6,7,8
+```
+
 Windows potrafi zarezerwować zakresy portów (`netsh int ipv4 show excludedportrange protocol=tcp`). Gdy serwer mózgów nie może się podpiąć do 50051, dodaj do `train.py` i skryptów `--set brain.address=localhost:<wolny port>` (na przykład 50301), a do `brain.server` przekaż konfigurację z tym samym adresem.
 
 Pomiar tempa etapu 3, w katalogu `brain/` (wiersz z siecią wymaga grupy `nn`):
