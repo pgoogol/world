@@ -58,6 +58,30 @@ class ChronicleTest {
     }
 
     @Test
+    void ruleVersionsAreStoredWithTheirParentAndReadBackUnchanged() throws Exception {
+        com.pgoogol.npcworld.core.PopulationConfig population = ConfigLoader.load(STAGE_3).world().population();
+        long run = chronicle.startRun("config/test.yaml", 42, 500);
+        com.pgoogol.npcworld.core.rules.RuleSet start = com.pgoogol.npcworld.core.rules.RuleSet.EMPTY;
+        com.pgoogol.npcworld.core.rules.RuleSet ration = RuleSetJson.read("""
+                {"version": 1, "justification": "Zapas konczy sie przed wiosna.",
+                 "rules": [{"effect": "ration", "params": {"max_portions": 1, "period_ticks": 40},
+                            "when": {"season": "winter"}}]}""", population).ruleSet();
+
+        long first = chronicle.saveRuleSet(run, null, Chronicle.RuleSource.START, start);
+        long second = chronicle.saveRuleSet(run, first, Chronicle.RuleSource.MUTATION, ration);
+
+        List<Chronicle.StoredRuleSet> history = chronicle.ruleHistory(run);
+        assertThat(history).extracting(Chronicle.StoredRuleSet::id).containsExactly(first, second);
+        Chronicle.StoredRuleSet stored = chronicle.ruleSet(second).orElseThrow();
+        assertThat(stored.parentId()).isEqualTo(first);
+        assertThat(stored.source()).isEqualTo(Chronicle.RuleSource.MUTATION);
+        assertThat(stored.version()).isEqualTo(1);
+        assertThat(RuleSetJson.read(stored.json(), population).ruleSet()).isEqualTo(ration);
+        assertThat(RuleSetJson.read(chronicle.ruleSet(first).orElseThrow().json(), population).ruleSet())
+                .isEqualTo(start);
+    }
+
+    @Test
     void writerStoresEveryEventAndTheHistoryOfOneNpcComesBackInOrder() throws Exception {
         long run = chronicle.startRun("config/test.yaml", 42, 500);
         try (ChronicleWriter writer = new ChronicleWriter(chronicle, run, 2)) {

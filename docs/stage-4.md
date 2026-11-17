@@ -1,6 +1,6 @@
 # Etap 4: Przepisywanie reguł
 
-Status: w toku. Plan doprecyzowany w kroku 4.1 na podstawie pomiarów po odbiorze etapu 3. Następny jest dalszy ciąg kroku 4.1: język reguł i walidacja.
+Status: w toku. Krok 4.1 jest gotowy; następny jest 4.2 (wykonywanie reguł w świecie).
 
 ## Cel
 
@@ -38,9 +38,35 @@ Plan opiera się na pomiarach z odbioru etapu 3 i z pomiaru na dziesięciu plans
 - **Propozycje** pochodzą z dwóch źródeł. Najpierw losowe mutacje: zmiana parametru, dodanie albo usunięcie reguły. Potem model językowy z LM Studio, który czyta streszczenie ostatniego roku z kroniki i uzasadnia zmianę. Model proponuje raz na porę roku.
 - **Sędzia** zapisuje bieżący stan świata i puszcza z niego starą i nową wersję reguł przez jeden rok na 8 ziarnach. Ziarno zmienia generator losowy świata i mózgów po wczytaniu stanu. Te same ziarna dla obu wersji dają pary przebiegów. Nowa wersja wygrywa, gdy ma wyższą punktację w co najmniej 6 z 8 par i średnio co najmniej o 1. Każda decyzja z uzasadnieniem i wynikiem trafia do historii wersji w bazie.
 
+## Język reguł
+
+Reguły opisuje `world-core` (pakiet `core.rules`): katalog skutków i warunków z typami i zakresami oraz walidator. `world-history` tylko czyta i pisze JSON (`RuleSetJson`) i trzyma wersje w bazie. Zestaw reguł istnieje w kodzie (`RuleSet`) dopiero po walidacji, więc ani świat, ani baza nie dostaną reguły spoza listy.
+
+```json
+{"version": 2, "justification": "Zima zjada zapas przed wiosną.",
+ "rules": [
+   {"effect": "ration", "params": {"max_portions": 1, "period_ticks": 40}, "when": {"season": "winter"}},
+   {"effect": "deposit_surplus", "params": {"keep": 1}}
+ ]}
+```
+
+| Skutek | Parametry | Co robi |
+|---|---|---|
+| `ration` | `max_portions` 0–4, `period_ticks` 10–500 | magazyn wydaje postaci najwyżej `max_portions` porcji na `period_ticks` tur |
+| `deposit_surplus` | `keep` 0–3 | postać, która staje na magazynie z więcej niż `keep` porcjami, oddaje resztę |
+| `shelter_priority` | `order`: `youngest`, `oldest`, `weakest` | kolejność, w jakiej pełne schronienie chroni postacie |
+| `birth_reserve` | `per_npc` od minimum świata do 50 | narodziny wymagają tylu porcji na mieszkańca; reguła może próg tylko podnieść |
+| `share_food` | `giver_min` 1–4, `hunger_at_least` 50–100 | postać z co najmniej `giver_min` porcjami oddaje jedną sąsiadowi z głodem co najmniej `hunger_at_least` |
+
+Warunki (`when`, wszystkie opcjonalne, muszą zachodzić razem): `season` (`spring`, `summer`, `autumn`, `winter`), `stock_below` i `stock_above` (zapas w magazynach, 0–10 000). Zestaw ma najwyżej 8 reguł, każdy skutek najwyżej raz, uzasadnienie najwyżej 2000 znaków. Liczby muszą być całkowite: `1.5` i `"1"` są odrzucane.
+
+Odrzucenie podaje każdy błąd z nazwą, miejscem i opisem, na przykład `OUT_OF_RANGE at rules[1].params.keep: must be between 0 and 3`. Nazwy błędów: `MALFORMED_JSON`, `UNKNOWN_FIELD`, `MISSING_FIELD`, `WRONG_TYPE`, `UNKNOWN_EFFECT`, `UNKNOWN_PARAMETER`, `MISSING_PARAMETER`, `OUT_OF_RANGE`, `UNKNOWN_CONDITION`, `CONFLICTING_CONDITIONS`, `DUPLICATE_EFFECT`, `TOO_MANY_RULES`, `TEXT_TOO_LONG`. Pole spoza formatu (na przykład `"score": 1000` obok reguł) jest błędem, a nie czymś, co czytnik pomija.
+
+Wersje trzymamy w tabeli `rule_set` (migracja `V2__rules.sql`): przebieg, wersja rodzica, źródło (`start`, `mutation`, `model`, `manual`), uzasadnienie i kanoniczny JSON zestawu.
+
 ## Kroki
 
-- [ ] **4.1 Specyfikacja i język reguł.** Doprecyzowanie tego dokumentu po pomiarach z etapu 3 (zrobione), schemat JSON, lista warunków i skutków z typami i zakresami parametrów, walidacja, wersjonowanie w bazie.
+- [x] **4.1 Specyfikacja i język reguł.** Doprecyzowanie tego dokumentu po pomiarach z etapu 3 (zrobione), schemat JSON, lista warunków i skutków z typami i zakresami parametrów, walidacja, wersjonowanie w bazie.
 
   *Gotowe, gdy:* poprawna reguła przechodzi walidację, a reguła spoza listy albo z parametrem poza zakresem jest odrzucana z nazwą błędu.
 

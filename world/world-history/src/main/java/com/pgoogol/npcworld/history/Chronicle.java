@@ -1,6 +1,7 @@
 package com.pgoogol.npcworld.history;
 
 import com.pgoogol.npcworld.core.WorldState;
+import com.pgoogol.npcworld.core.rules.RuleSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -120,6 +121,63 @@ public class Chronicle {
                 .query((rs, row) -> new Save(rs.getLong("id"), rs.getLong("run_id"), rs.getLong("tick"),
                         JSON.readValue(rs.getString("state"), WorldState.class)))
                 .optional();
+    }
+
+    /** Where a version of the rules came from. */
+    public enum RuleSource {
+        START,
+        MUTATION,
+        MODEL,
+        MANUAL;
+
+        String column() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
+    /**
+     * A stored version of the rules. {@code json} is what the database returns; read it with
+     * {@link RuleSetJson#read} to get the rule set back.
+     */
+    public record StoredRuleSet(long id, Long runId, Long parentId, int version, RuleSource source, String json) {
+    }
+
+    /**
+     * Stores one version of a settlement's rules. Only a {@link RuleSet} can be stored, and a rule set
+     * exists only after validation, so the history never holds a rule from outside the closed list.
+     *
+     * @param runId    the run the rules belong to; null for a set kept outside any run
+     * @param parentId the version this one was proposed from; null for a starting set
+     */
+    public long saveRuleSet(Long runId, Long parentId, RuleSource source, RuleSet set) {
+        GeneratedKeyHolder key = new GeneratedKeyHolder();
+        jdbc.sql("insert into rule_set (run_id, parent_id, version, source, justification, rules) "
+                        + "values (?, ?, ?, ?, ?, cast(? as jsonb))")
+                .params(runId, parentId, set.version(), source.column(), set.justification(), RuleSetJson.write(set))
+                .update(key, "id");
+        return key.getKey().longValue();
+    }
+
+    public Optional<StoredRuleSet> ruleSet(long id) {
+        return jdbc.sql("select id, run_id, parent_id, version, source, rules from rule_set where id = ?")
+                .param(id)
+                .query(Chronicle::storedRuleSet)
+                .optional();
+    }
+
+    /** Every version of a run's rules, oldest first. */
+    public List<StoredRuleSet> ruleHistory(long runId) {
+        return jdbc.sql("select id, run_id, parent_id, version, source, rules from rule_set "
+                        + "where run_id = ? order by version, id")
+                .param(runId)
+                .query(Chronicle::storedRuleSet)
+                .list();
+    }
+
+    private static StoredRuleSet storedRuleSet(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
+        return new StoredRuleSet(rs.getLong("id"), rs.getObject("run_id", Long.class),
+                rs.getObject("parent_id", Long.class), rs.getInt("version"),
+                RuleSource.valueOf(rs.getString("source").toUpperCase(java.util.Locale.ROOT)), rs.getString("rules"));
     }
 
     private static int count(Map<String, Long> counts, String key) {
