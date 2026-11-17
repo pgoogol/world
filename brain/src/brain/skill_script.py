@@ -35,6 +35,7 @@ HOME_REACH = 3          # buildings and fields lie this close to home
 WINTER_RATION = 3       # portions an NPC takes to its shelter
 BUILDER_EVERY = 3       # every third NPC builds, the others gather
 SHELTERS_WANTED = 8     # enough places for a settlement that grows a little
+STORES_WANTED = 4       # room for a winter's food: a new store once the known ones are nearly full
 
 
 class SkillScriptSettlement:
@@ -123,7 +124,8 @@ class SkillScriptSettlement:
     def _build(self, s: Situation, mask: list[bool]) -> int | None:
         """A store first (without one there is nowhere to put the harvest), then shelters."""
         place_map = s.member.map
-        if not place_map.places(pb.CELL_STORE) or place_map.places(pb.CELL_SITE_STORE):
+        stores = place_map.places(pb.CELL_STORE)
+        if not stores or place_map.places(pb.CELL_SITE_STORE)                 or (len(stores) < STORES_WANTED and self.skills.stores_full(s)):
             skill, kind, wood_needed = BUILD_STORE, "site_store", self._scenario.store_wood
         elif len(place_map.places(pb.CELL_SHELTER)) < SHELTERS_WANTED or place_map.places(pb.CELL_SITE_SHELTER):
             skill, kind, wood_needed = BUILD_SHELTER, "site_shelter", self._scenario.shelter_wood

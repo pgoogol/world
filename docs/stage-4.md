@@ -1,48 +1,66 @@
 # Etap 4: Przepisywanie reguł
 
-Status: plan wstępny. Doprecyzujemy go po odbiorze etapu 3, bo zależy od tego, jak wyjdzie uczenie z opóźnioną nagrodą i jakie zdarzenia trafią do kroniki.
+Status: w toku. Plan doprecyzowany w kroku 4.1 na podstawie pomiarów po odbiorze etapu 3. Następny jest dalszy ciąg kroku 4.1: język reguł i walidacja.
 
 ## Cel
 
 Osada sama poprawia swoje zasady i zostawia tylko te, które działają. Reguły są danymi, a nie kodem: osada proponuje zmianę, świat sprawdza ją na kopii i przyjmuje albo odrzuca.
 
-## Założenia z wcześniejszych etapów
+## Co wynika z etapu 3
 
-- Świat umie zapisać i wczytać swój stan (etap 3). Sędzia korzysta z tego, żeby puścić dwa warianty z tego samego punktu.
-- Kronika w bazie opisuje historię osady (etap 3). Z niej powstaje tekst dla modelu językowego.
-- Osada ma jedną sieć (etap 3). Na czas próby sieć jest zamrożona, żeby różnicę robiła reguła, a nie dalsza nauka.
+Plan opiera się na pomiarach z odbioru etapu 3 i z pomiaru na dziesięciu planszach (`scripts/seeds.py`, seedy 1–10 i 42, pięć lat, bez uczenia):
+
+| Osada | 5 zim przeżytych | Kryterium etapu 3 | Postacie po 5 latach (mediana) |
+|---|---|---|---|
+| Sieć z odbioru etapu 3 (seedy 1–10) | 1 z 10 | 0 z 10 | 0 |
+| Scenariusz z umiejętności, przed poprawką magazynów (seedy 1–10) | 7 z 10 | 1 z 10 | 16 |
+| Scenariusz z umiejętności, po poprawce (seedy 1–10 i 42) | 10 z 11 | 5 z 11 | 19 |
+| Scenariusz bez budowania (seedy 1–5) | 0 z 5 | 0 z 5 | 0 |
+
+- **Sieć z etapu 3 nie przenosi się na inne plansze.** Kryterium spełnia na seedzie 42, na którym była wybrana spośród kilkudziesięciu kopii. Na 9 z 10 innych seedów osada wymiera. Sędzia porównujący reguły na wielu ziarnach dostałby od niej głównie szum.
+- **Scenariusz z umiejętności jest stabilną podstawą.** Po poprawce (budowniczy stawia kolejne magazyny, do czterech, gdy znane są prawie pełne) przeżywa pięć zim na 10 z 11 plansz. Liczba postaci po pięciu latach waha się od 14 do 26, więc reguły mają co poprawiać.
+- **Osada traci w trzech miejscach:** zapas kończy się przed wiosną i wtedy giną postacie, narodzin jest za mało, żeby nadążyć za starością, a w pierwszej zimie część postaci nie mieści się w schronieniach. Pierwsze skutki z zamkniętej listy celują właśnie w te miejsca.
+- **Czas.** Pięć lat scenariusza to około 40 s (240 tur na sekundę), sieci około 70 s. Rok scenariusza to około 8 s.
+- **Uczenie jest niestabilne.** Kopie tej samej sieci dawały od 4 do 23 postaci. Na czas próby mózg musi być zamrożony, a sędzia musi porównywać pary przebiegów na tych samych ziarnach.
 
 ## Jak to działa
 
-- **Reguła** to rekord JSON: warunek i skutek z zamkniętej listy. Przykłady: „głodny sąsiad dostaje porcję od postaci z zapasem”, „30% plonów trafia do magazynu”, „zimą pierwszeństwo w schronieniu mają najmłodsi”.
-- **Zamknięta lista** jest jedyną bramą. Skutek może przesuwać przedmioty między postaciami i magazynem, ustalać kolejność i limity. Nie może zmieniać fizyki świata, nagród ani punktacji osady, bo takich skutków na liście nie ma.
-- **Punktacja osady** żyje w Javie i jest stała: liczba żyjących, przeżyte zimy, zapas na koniec roku.
-- **Propozycje** pochodzą z dwóch źródeł. Najpierw losowe mutacje: zmiana progu, dodanie albo usunięcie reguły. Potem model językowy z LM Studio, który czyta kronikę ostatniego roku i uzasadnia zmianę. Model proponuje raz na porę roku.
-- **Sędzia** kopiuje bieżący stan, puszcza starą i nową wersję reguł przez kilka pór roku na kilku ziarnach i zostawia lepszą. Każda decyzja z uzasadnieniem i wynikiem trafia do historii wersji.
+- **Osada.** Domyślnie scenariusz z umiejętności z etapu 3 (zob. „Do decyzji”). Scenariusz się nie uczy, więc jest zamrożony z natury. Sieć z etapu 3 zostaje drugim wariantem do sprawdzenia w odbiorze.
+- **Reguła** to rekord JSON: warunek, skutek i parametry z zamkniętej listy, plus numer wersji i uzasadnienie. Reguły wykonuje świat (Java), jako warstwę instytucji osady nad zasadami świata. Mózgi widzą tylko skutki.
+- **Zamknięta lista** jest jedyną bramą. Skutek może przesuwać przedmioty między postaciami i magazynem, ustalać kolejność i ograniczać czynności. Nie może zmieniać fizyki świata, nagród ani punktacji osady, bo takich skutków na liście nie ma. Każdy parametr ma typ i zakres.
+- **Pierwsze skutki na liście**, dobrane do miejsc, w których osada traci:
+  - *racja zimowa:* magazyn wydaje zimą postaci najwyżej k porcji na n tur;
+  - *odkładanie nadwyżki:* postać, która staje na magazynie z więcej niż k porcjami, oddaje nadwyżkę;
+  - *pierwszeństwo w schronieniu:* kolejność, w jakiej schronienie chroni postacie (najmłodsze, najstarsze, najsłabsze, jak dotąd);
+  - *rezerwa przed narodzinami:* narodziny wymagają zapasu wyższego niż minimum świata (reguła może tylko podnieść próg);
+  - *dzielenie się:* postać z co najmniej k porcjami oddaje jedną sąsiadowi z głodem co najmniej h.
+- **Punktacja osady** żyje w Javie i jest stała: liczba żyjących na koniec próby plus zapas w magazynach podzielony przez 100. Osada, która wymarła, ma zero.
+- **Propozycje** pochodzą z dwóch źródeł. Najpierw losowe mutacje: zmiana parametru, dodanie albo usunięcie reguły. Potem model językowy z LM Studio, który czyta streszczenie ostatniego roku z kroniki i uzasadnia zmianę. Model proponuje raz na porę roku.
+- **Sędzia** zapisuje bieżący stan świata i puszcza z niego starą i nową wersję reguł przez jeden rok na 8 ziarnach. Ziarno zmienia generator losowy świata i mózgów po wczytaniu stanu. Te same ziarna dla obu wersji dają pary przebiegów. Nowa wersja wygrywa, gdy ma wyższą punktację w co najmniej 6 z 8 par i średnio co najmniej o 1. Każda decyzja z uzasadnieniem i wynikiem trafia do historii wersji w bazie.
 
 ## Kroki
 
-- [ ] **4.1 Specyfikacja i język reguł.** Schemat JSON, lista warunków i skutków, walidacja, wersjonowanie w bazie.
+- [ ] **4.1 Specyfikacja i język reguł.** Doprecyzowanie tego dokumentu po pomiarach z etapu 3 (zrobione), schemat JSON, lista warunków i skutków z typami i zakresami parametrów, walidacja, wersjonowanie w bazie.
 
-  *Gotowe, gdy:* poprawna reguła przechodzi walidację, a reguła spoza listy jest odrzucana z nazwą błędu.
+  *Gotowe, gdy:* poprawna reguła przechodzi walidację, a reguła spoza listy albo z parametrem poza zakresem jest odrzucana z nazwą błędu.
 
 - [ ] **4.2 Wykonywanie reguł w świecie.** Warstwa instytucji osady nad zasadami świata.
 
   *Gotowe, gdy:* każdy warunek i skutek ma test, a osada bez reguł zachowuje się identycznie jak w etapie 3.
 
-- [ ] **4.3 Sędzia.** Kopia stanu, dwa warianty reguł, zamrożona sieć, kilka ziaren, stała punktacja. Kontrakt z mózgami dostaje identyfikator przebiegu, żeby jeden serwer obsłużył kilka kopii świata.
+- [ ] **4.3 Sędzia.** Kopia stanu, zmiana ziarna po wczytaniu, dwie wersje reguł, zamrożony mózg, 8 ziaren, stała punktacja. Kontrakt z mózgami dostaje identyfikator przebiegu, żeby jeden serwer obsłużył kilka kopii świata naraz.
 
-  *Gotowe, gdy:* sędzia dwa razy z rzędu daje ten sam werdykt dla tej samej pary reguł, a regułę wyraźnie szkodliwą odrzuca.
+  *Gotowe, gdy:* sędzia dwa razy z rzędu daje ten sam werdykt dla tej samej pary reguł, a regułę wyraźnie szkodliwą (na przykład racja zero porcji zimą) odrzuca.
 
 - [ ] **4.4 Losowe mutacje.** Generator propozycji i pętla: propozycja, próba, decyzja, zapis.
 
   *Gotowe, gdy:* po kilkunastu rundach osada ma zestaw reguł z wyższą punktacją niż startowy.
 
-- [ ] **4.5 Kronika jako tekst.** Streszczenie ostatniego roku z bazy: liczby, najważniejsze zdarzenia, obowiązujące reguły i ich wyniki.
+- [ ] **4.5 Kronika jako tekst.** Streszczenie ostatniego roku z bazy: liczby, najważniejsze zdarzenia, obowiązujące reguły i ich wyniki. Kronika dostaje zdarzenia, których dziś brakuje: zapas w magazynach na początek każdej pory roku i działanie reguł.
 
   *Gotowe, gdy:* streszczenie mieści się w limicie modelu i zawiera wszystko, czego potrzeba do propozycji.
 
-- [ ] **4.6 Model językowy.** Klient serwera LM Studio zgodnego z API OpenAI, odpowiedź wymuszona schematem JSON, limit czasu, propozycja raz na porę roku, zastępstwo losową mutacją przy błędzie.
+- [ ] **4.6 Model językowy.** Klient serwera LM Studio zgodnego z API OpenAI, odpowiedź wymuszona schematem JSON, limit czasu, propozycja raz na porę roku, zastępstwo losową mutacją przy błędzie. Wybór modelu po próbie: kilka modeli, te same streszczenia, odsetek poprawnych reguł i czas odpowiedzi.
 
   *Gotowe, gdy:* model proponuje poprawne reguły z uzasadnieniem, a symulacja nie staje, gdy model nie odpowiada.
 
@@ -63,14 +81,17 @@ Osada sama poprawia swoje zasady i zostawia tylko te, które działają. Reguły
 
 ## Ryzyka
 
-- **Sędzia jest drogi.** Każda propozycja to kilka przebiegów po kilka pór roku. Przy tempie z etapu 3 jedna decyzja może trwać minuty. Liczba ziaren i długość próby to parametry do strojenia.
-- **Szum.** Różnica między regułami bywa mniejsza niż rozrzut między ziarnami. Sędzia przyjmuje zmianę dopiero przy wyraźnej przewadze.
+- **Sędzia jest drogi.** Jedna decyzja to 16 przebiegów po roku, około 2 minut po kolei. Kilka kopii świata naraz na jednym serwerze mózgów (krok 4.3) skraca to kilka razy.
+- **Szum.** Różnica między regułami bywa mniejsza niż rozrzut między ziarnami. Pary przebiegów na tych samych ziarnach i próg 6 z 8 mają to odfiltrować; próg do strojenia w kroku 4.3.
 - **Lokalny model odpowiada wolno i bywa niepoprawny.** Stąd schemat JSON, limit czasu i zastępstwo mutacją.
-- **Reguły mogą nie mieć na co wpływać.** Jeśli osada z etapu 3 jest zbyt prosta, zamknięta lista skutków okaże się za wąska. Wtedy poszerzamy listę, nie bramę.
+- **Reguły mogą nie mieć na co wpływać.** Jeśli skutki z listy nie ruszają punktacji, poszerzamy listę, nie bramę.
+- **Scenariusz nie reaguje na reguły tak jak uczący się mózg.** Scenariusz nie wie, że reguła istnieje, i działa jak dotąd; reguła działa tylko przez swoje skutki w świecie. To jest zgodne z zasadą, że mózgi widzą tylko skutki, ale ogranicza, jak dużo reguły mogą zmienić.
 
 ## Do decyzji
 
+- Na jakiej osadzie? Domyślnie scenariusz z umiejętności z etapu 3, bo przeżywa pięć zim na 10 z 11 plansz, a sieć na 1 z 10. Sieć z etapu 3 zostaje drugim wariantem w odbiorze.
 - Gdzie wykonują się reguły? Domyślnie w świecie (Java), jako warstwa instytucji. Mózgi widzą tylko ich skutki.
-- Czy sieć uczy się w czasie próby? Domyślnie nie.
+- Czy mózg uczy się w czasie próby? Domyślnie nie.
+- Jak długa jest próba i na ilu ziarnach? Domyślnie jeden rok na 8 ziarnach, werdykt przy przewadze w 6 z 8 par.
 - Jaki model w LM Studio? Domyślnie najmniejszy, który trzyma schemat JSON. Wybór po próbie w kroku 4.6.
 - Czy reguły dotyczą też mózgów, na przykład podziału pracy? Domyślnie nie w tym etapie.

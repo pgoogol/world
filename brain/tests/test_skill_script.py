@@ -96,3 +96,16 @@ def test_settlement_answers_for_every_npc_and_forgets_the_dead():
 
     assert [action.npc_id for action in response.actions] == [0, 1, 2]
     assert set(script.members) == {0, 1}
+
+
+def test_builder_adds_a_store_once_the_known_ones_are_nearly_full():
+    script = settlement()
+    member = Member(0, random.Random(1), PlaceMap(60), tick=0)
+    full_store = [E] * 49
+    full_store[24] = S
+    member.map.see(pb.Observation(surroundings=full_store, view_size=7, x=12, y=10, here_amount=90), 1)
+    obs = pb.Observation(surroundings=[E] * 49, view_size=7, x=10, y=10, energy=100, season=SUMMER,
+                         season_ticks_left=400, carried_wood=4)
+    s = Situation(member, obs, 5)
+
+    assert script.choose(s, script.skills.mask(s)) == BUILD_STORE

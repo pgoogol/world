@@ -8,12 +8,12 @@ Przeczytaj je przed pierwszą zmianą w sesji:
 
 - `ROADMAP.md`: wszystkie etapy, status i kryteria ukończenia.
 - `docs/stage-1.md`, `docs/stage-2.md`, `docs/stage-3.md`: specyfikacje ukończonych etapów, parametry, kroki i wyniki odbioru.
-- `docs/stage-4.md`: plan wstępny bieżącego etapu, do doprecyzowania w pierwszym kroku. `docs/stage-5.md`, `docs/stage-6.md`: plany wstępne kolejnych etapów.
+- `docs/stage-4.md`: plan bieżącego etapu z krokami. `docs/stage-5.md`, `docs/stage-6.md`: plany wstępne kolejnych etapów.
 - `docs/ARCHITECTURE.md`: technologie, kontrakt gRPC i decyzje z uzasadnieniem.
 
 ## Jak pracujemy
 
-- Bieżący krok to pierwszy nieodhaczony krok w specyfikacji bieżącego etapu (etapy 1–3 są ukończone, bieżący to etap 4; jego specyfikacja jest jeszcze planem wstępnym). Rób jeden krok naraz i kończ go dopiero, gdy spełnia warunek „Gotowe, gdy”.
+- Bieżący krok to pierwszy nieodhaczony krok w specyfikacji bieżącego etapu (etapy 1–3 są ukończone, bieżący to etap 4). Rób jeden krok naraz i kończ go dopiero, gdy spełnia warunek „Gotowe, gdy”.
 - Nie dokładaj niczego z późniejszych etapów (model językowy, Unity), dopóki `ROADMAP.md` ich nie odblokuje.
 - Gdy specyfikacja czegoś nie rozstrzyga, zajrzyj do sekcji „Do decyzji” w specyfikacji etapu. Przyjmij wartość domyślną i opisz wybór w podsumowaniu kroku.
 - Po każdym kroku uruchom testy obu części i odhacz krok. Nową decyzję albo zmianę kontraktu dopisz do `docs/ARCHITECTURE.md`.
@@ -144,6 +144,13 @@ New-Item -ItemType Directory -Force data\s3-z2-best; Copy-Item models\stage-3-ne
 etwork.pt
 uv run --group nn python scripts/train.py --variant network --config ../config/stage-3.yaml --name s3-z2-best --data-dir data/s3-z2-best --evaluate --settlement
 uv run python scripts/winters.py --runs s3-z2-best-eval
+```
+
+Pomiar mózgu na wielu planszach (każdy seed to inna plansza i inni założyciele), pięć lat bez uczenia. Wynik: przeżyte zimy, postacie po pięciu latach i czy spełnione jest kryterium etapu 3:
+
+```
+uv run python scripts/seeds.py --variant skills-scripted --name script --seeds 42 1 2 3 4 5 6 7 8 9 10
+uv run --group nn python scripts/seeds.py --variant network --data-dir data/s3-z2-best --name net
 ```
 
 Pomiar dowolnej wytrenowanej sieci na pięciu latach, bez uczenia:

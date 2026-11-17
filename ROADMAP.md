@@ -1,13 +1,13 @@
 # Roadmapa
 
-Każdy etap kończy się czymś, co widać w oknie albo na wykresie. Etapy 1–3 są ukończone, a ich specyfikacje zawierają wyniki odbioru. Etapy 4–6 mają plany wstępne, które doprecyzujemy po wynikach poprzednich.
+Każdy etap kończy się czymś, co widać w oknie albo na wykresie. Etapy 1–3 są ukończone, a ich specyfikacje zawierają wyniki odbioru. Etap 4 ma plan doprecyzowany po pomiarach z etapu 3 w [docs/stage-4.md](docs/stage-4.md). Etapy 5 i 6 mają plany wstępne, które doprecyzujemy po wynikach poprzednich.
 
 | Etap | Nazwa | Skala | Status |
 |---|---|---|---|
 | 1 | Mała osada | 5 postaci, plansza 20×20 | Ukończony |
 | 2 | Wspólna wiedza | 12 postaci, kolejne pokolenia | Ukończony |
 | 3 | Tworzenie świata | 20–50 postaci, plansza 64×64, pory roku | Ukończony |
-| 4 | Przepisywanie reguł | jak w etapie 3 | Planowany |
+| 4 | Przepisywanie reguł | jak w etapie 3 | W toku (krok 4.1) |
 | 5 | Relacje między osadami | 3–5 osad | Planowany |
 | 6 | Rywalizacja | wiele osad | Planowany |
 
@@ -92,7 +92,7 @@ Kroki i parametry: [docs/stage-3.md](docs/stage-3.md).
 | Ta sama sieć bez budowania | 0, wymiera w turze 1600 | 0 | 0 |
 | Scenariusz z samych umiejętności | 5 | 26 | 381–399 |
 
-Sieć wybiera spośród jedenastu umiejętności złożonych (pij, jedz, zbieraj, buduj, schroń się i inne). Uczyła się w programie, w którym scenariusz prowadził osadę coraz krócej, a potem już sama. Świat nagradza tylko przeżycie, jedzenie przy głodzie i przeżytą zimę, nie sadzenie, magazynowanie ani budowanie. Najtrudniejsze okazało się zakładanie budynków: działało dopiero wtedy, gdy umiejętność „buduj” sama chodziła po drewno i kończyła budynek. Uczenie jest niestabilne: kryterium spełnia jedna z kilkudziesięciu zapisanych kopii sieci, więc etap 4 startuje od tej konkretnej sieci.
+Sieć wybiera spośród jedenastu umiejętności złożonych (pij, jedz, zbieraj, buduj, schroń się i inne). Uczyła się w programie, w którym scenariusz prowadził osadę coraz krócej, a potem już sama. Świat nagradza tylko przeżycie, jedzenie przy głodzie i przeżytą zimę, nie sadzenie, magazynowanie ani budowanie. Najtrudniejsze okazało się zakładanie budynków: działało dopiero wtedy, gdy umiejętność „buduj” sama chodziła po drewno i kończyła budynek. Uczenie jest niestabilne: kryterium spełnia jedna z kilkudziesięciu zapisanych kopii sieci, i tylko na seedzie 42. Na dziesięciu innych planszach sieć przeżywa pięć zim raz, a scenariusz z umiejętności dziewięć razy, dlatego etap 4 opiera się na scenariuszu.
 
 ![Okno trybu pokazu w etapie 3](docs/img/stage-3-show.png)
 
