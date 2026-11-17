@@ -16,12 +16,14 @@ public record NpcState(
         double reward,
         boolean died,
         boolean truncated,
-        Observation finalObservation) {
+        Observation finalObservation,
+        long rationWindow,
+        int rationTaken) {
 
     static NpcState of(Npc npc) {
         return new NpcState(npc.id, npc.position, npc.hunger, npc.thirst, npc.energy, npc.age, npc.totalAge,
                 npc.lifespan, npc.generation, npc.food, npc.wood, npc.reward, npc.died, npc.truncated,
-                npc.finalObservation);
+                npc.finalObservation, npc.rationWindow, npc.rationTaken);
     }
 
     Npc toNpc() {
@@ -40,6 +42,8 @@ public record NpcState(
         npc.died = died;
         npc.truncated = truncated;
         npc.finalObservation = finalObservation;
+        npc.rationWindow = rationWindow;
+        npc.rationTaken = rationTaken;
         return npc;
     }
 }

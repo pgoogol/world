@@ -1,6 +1,12 @@
 package com.pgoogol.npcworld.core;
 
+import com.pgoogol.npcworld.core.rules.Condition;
+import com.pgoogol.npcworld.core.rules.Effect;
+import com.pgoogol.npcworld.core.rules.Rule;
+import com.pgoogol.npcworld.core.rules.RuleSet;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -38,6 +44,9 @@ public final class World {
     private int nextNpcId;
     private long tick;
     private long lastBirthTick = Long.MIN_VALUE / 4;
+    // Stage 4: the settlement's institutions. Rules that hold this tick, decided at its start.
+    private RuleSet rules = RuleSet.EMPTY;
+    private final Map<Effect, Rule> active = new EnumMap<>(Effect.class);
 
     /** Board and spawn positions come from the seed in the config. */
     public World(WorldConfig config) {
@@ -103,6 +112,27 @@ public final class World {
         }
     }
 
+    /**
+     * Stage 4: the settlement's rules from now on. Only a validated {@link RuleSet} gets here, so every
+     * rule is on the closed list. With {@link RuleSet#EMPTY} the world behaves exactly as in stage 3.
+     */
+    public void setRules(RuleSet rules) {
+        this.rules = rules;
+    }
+
+    public RuleSet rules() {
+        return rules;
+    }
+
+    /** Food in all stores together. */
+    public int storedFood() {
+        int stored = 0;
+        for (Position store : board.positionsOf(CellType.STORE)) {
+            stored += board.amount(store);
+        }
+        return stored;
+    }
+
     public void addListener(WorldListener listener) {
         listeners.add(listener);
     }
@@ -146,6 +176,7 @@ public final class World {
         retiringNext.clear();
         SeasonConfig seasons = config.seasons();
         Season season = seasons.seasonAt(tick);
+        decideActiveRules(season);
         double[] consumeRewards = new double[npcs.size()];
         for (int i = 0; i < npcs.size(); i++) {
             Npc npc = npcs.get(i);
@@ -154,7 +185,9 @@ public final class World {
                 throw new IllegalArgumentException("No action for NPC " + npc.id + " at tick " + tick);
             }
             consumeRewards[i] = act(npc, action);
+            depositSurplus(npc);
         }
+        shareFood();
 
         // Everyone has moved: now it is clear who stands in a shelter.
         Set<Npc> cold = season == Season.WINTER ? outInTheCold() : Set.of();
@@ -292,8 +325,9 @@ public final class World {
             takePortionFromField(npc);
             return reward;
         }
-        if (cell == CellType.STORE && board.amount(npc.position) > 0) {
+        if (cell == CellType.STORE && board.amount(npc.position) > 0 && rationAllows(npc)) {
             board.setAmount(npc.position, board.amount(npc.position) - 1);
+            countRation(npc);
             return eat(npc);
         }
         if (cell == CellType.WATER) {
@@ -411,11 +445,12 @@ public final class World {
     private void withdraw(Npc npc) {
         int stored = board.amount(npc.position);
         if (board.get(npc.position) != CellType.STORE || stored == 0
-                || npc.food + npc.wood >= config.economy().inventorySize()) {
+                || npc.food + npc.wood >= config.economy().inventorySize() || !rationAllows(npc)) {
             return;
         }
         board.setAmount(npc.position, stored - 1);
         npc.food++;
+        countRation(npc);
     }
 
     /** Sows one carried portion on an empty cell. Wild food that was about to grow back there is gone. */
@@ -438,7 +473,7 @@ public final class World {
     private Set<Npc> outInTheCold() {
         Set<Npc> cold = new HashSet<>();
         Map<Position, Integer> places = new HashMap<>();
-        for (Npc npc : npcs) {
+        for (Npc npc : inShelterOrder()) {
             boolean protectedHere = board.get(npc.position) == CellType.SHELTER
                     && places.merge(npc.position, 1, Integer::sum) <= config.economy().shelterCapacity();
             if (!protectedHere) {
@@ -566,7 +601,13 @@ public final class World {
                 fullest = store;
             }
         }
-        if (fullest == null || stored < population.birthFoodCost() + population.birthReservePerNpc() * living
+        int reserve = population.birthReservePerNpc();
+        Rule birthReserve = active.get(Effect.BIRTH_RESERVE);
+        if (birthReserve != null) {
+            // A rule may only make births stricter; the validator already holds it to that.
+            reserve = Math.max(reserve, birthReserve.intParam("per_npc"));
+        }
+        if (fullest == null || stored < population.birthFoodCost() + reserve * living
                 || board.amount(fullest) < population.birthFoodCost()) {
             return;
         }
@@ -660,6 +701,114 @@ public final class World {
             }
         }
         return neighbours;
+    }
+
+    // --- Stage 4: institutions ---------------------------------------------------------------------
+
+    /** The rules whose conditions hold at the start of this tick: the season now, the stores now. */
+    private void decideActiveRules(Season season) {
+        active.clear();
+        if (rules.rules().isEmpty()) {
+            return;
+        }
+        int stored = storedFood();
+        for (Rule rule : rules.rules()) {
+            Condition when = rule.when();
+            boolean holds = (when.season() == null || when.season() == season)
+                    && (when.stockBelow() == null || stored < when.stockBelow())
+                    && (when.stockAbove() == null || stored > when.stockAbove());
+            if (holds) {
+                active.put(rule.effect(), rule);
+            }
+        }
+    }
+
+    /** Ration: a store hands out no more than {@code max_portions} per window of {@code period_ticks}. */
+    private boolean rationAllows(Npc npc) {
+        Rule ration = active.get(Effect.RATION);
+        if (ration == null) {
+            return true;
+        }
+        long window = tick / ration.intParam("period_ticks");
+        int taken = npc.rationWindow == window ? npc.rationTaken : 0;
+        return taken < ration.intParam("max_portions");
+    }
+
+    private void countRation(Npc npc) {
+        Rule ration = active.get(Effect.RATION);
+        if (ration == null) {
+            return;
+        }
+        long window = tick / ration.intParam("period_ticks");
+        if (npc.rationWindow != window) {
+            npc.rationWindow = window;
+            npc.rationTaken = 0;
+        }
+        npc.rationTaken++;
+    }
+
+    /** Surplus: an NPC on a store keeps {@code keep} portions and puts the rest in, as far as there is room. */
+    private void depositSurplus(Npc npc) {
+        Rule surplus = active.get(Effect.DEPOSIT_SURPLUS);
+        if (surplus == null || board.get(npc.position) != CellType.STORE) {
+            return;
+        }
+        int extra = npc.food - surplus.intParam("keep");
+        int room = config.economy().storeCapacity() - board.amount(npc.position);
+        int moved = Math.min(extra, room);
+        if (moved > 0) {
+            npc.food -= moved;
+            board.setAmount(npc.position, board.amount(npc.position) + moved);
+        }
+    }
+
+    /**
+     * Sharing: after everyone has acted, every NPC (in slot order) carrying at least {@code giver_min}
+     * portions gives one to the first neighbour, in slot order, whose hunger is at least
+     * {@code hunger_at_least} and who has room. Nobody receives more than one portion a tick.
+     */
+    private void shareFood() {
+        Rule share = active.get(Effect.SHARE_FOOD);
+        if (share == null) {
+            return;
+        }
+        int giverMin = share.intParam("giver_min");
+        int hungerAtLeast = share.intParam("hunger_at_least");
+        int inventory = config.economy().inventorySize();
+        Set<Npc> received = new HashSet<>();
+        for (Npc giver : npcs) {
+            if (giver.food < giverMin) {
+                continue;
+            }
+            for (Npc other : npcs) {
+                if (other != giver && !received.contains(other) && other.hunger >= hungerAtLeast
+                        && other.food + other.wood < inventory
+                        && Math.abs(other.position.x() - giver.position.x()) <= 1
+                        && Math.abs(other.position.y() - giver.position.y()) <= 1) {
+                    giver.food--;
+                    other.food++;
+                    received.add(other);
+                    break;
+                }
+            }
+        }
+    }
+
+    /** The order in which shelters protect NPCs: slot order, or the one a shelter_priority rule sets. */
+    private List<Npc> inShelterOrder() {
+        Rule priority = active.get(Effect.SHELTER_PRIORITY);
+        if (priority == null) {
+            return npcs;
+        }
+        Comparator<Npc> order = switch (priority.choiceParam("order")) {
+            case "youngest" -> Comparator.comparingLong(npc -> npc.totalAge);
+            case "oldest" -> Comparator.comparingLong((Npc npc) -> npc.totalAge).reversed();
+            case "weakest" -> Comparator.comparingInt(npc -> npc.energy);
+            default -> throw new IllegalStateException("Unknown shelter order " + priority.choiceParam("order"));
+        };
+        List<Npc> ordered = new ArrayList<>(npcs);
+        ordered.sort(order);   // stable: ties keep slot order
+        return ordered;
     }
 
     /** Puts the NPC on a random safe cell with full energy and no needs. */

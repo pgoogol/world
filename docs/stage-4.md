@@ -1,6 +1,6 @@
 # Etap 4: Przepisywanie reguł
 
-Status: w toku. Krok 4.1 jest gotowy; następny jest 4.2 (wykonywanie reguł w świecie).
+Status: w toku. Kroki 4.1 i 4.2 są gotowe; następny jest 4.3 (sędzia).
 
 ## Cel
 
@@ -64,13 +64,26 @@ Odrzucenie podaje każdy błąd z nazwą, miejscem i opisem, na przykład `OUT_O
 
 Wersje trzymamy w tabeli `rule_set` (migracja `V2__rules.sql`): przebieg, wersja rodzica, źródło (`start`, `mutation`, `model`, `manual`), uzasadnienie i kanoniczny JSON zestawu.
 
+## Wykonywanie reguł
+
+Reguły wykonuje `World` (krok 4.2). Zestaw ustawia `setRules`, domyślnie pusty. Na początku każdej tury świat sprawdza warunki: porę roku i zapas w magazynach z początku tury. Do końca tury obowiązują tylko te reguły, których warunki wtedy zachodziły. Skutki działają w tych miejscach tury:
+
+1. **Ruch każdej postaci.** `ration` może odmówić porcji z magazynu, zarówno przy `WITHDRAW`, jak i przy jedzeniu wprost na magazynie. Zaraz po ruchu `deposit_surplus` odkłada nadwyżkę postaci, która stoi na magazynie.
+2. **Po ruchach wszystkich:** `share_food`. Dający idą w kolejności na liście, każdy daje najwyżej jedną porcję i każdy dostaje najwyżej jedną.
+3. **Zimno:** `shelter_priority` ustala, kogo pełne schronienie chroni pierwszego. Remisy rozstrzyga kolejność na liście, jak dotąd.
+4. **Narodziny:** `birth_reserve` podnosi rezerwę na mieszkańca.
+
+Reguły tylko przesuwają przedmioty, zmieniają kolejność albo czegoś zabraniają, więc ani porcja, ani drewno nie powstaje z niczego i nie znika. Licznik racji należy do postaci i trafia do zapisu stanu. Sam zestaw reguł do zapisu stanu nie trafia, bo ma własną historię wersji w tabeli `rule_set`.
+
+Bez reguł świat liczy się tak samo jak w etapie 3: pomiar sieci z odbioru i scenariusza na seedzie 42 dał po zmianie pliki identyczne co do bajta z wcześniejszymi.
+
 ## Kroki
 
 - [x] **4.1 Specyfikacja i język reguł.** Doprecyzowanie tego dokumentu po pomiarach z etapu 3 (zrobione), schemat JSON, lista warunków i skutków z typami i zakresami parametrów, walidacja, wersjonowanie w bazie.
 
   *Gotowe, gdy:* poprawna reguła przechodzi walidację, a reguła spoza listy albo z parametrem poza zakresem jest odrzucana z nazwą błędu.
 
-- [ ] **4.2 Wykonywanie reguł w świecie.** Warstwa instytucji osady nad zasadami świata.
+- [x] **4.2 Wykonywanie reguł w świecie.** Warstwa instytucji osady nad zasadami świata.
 
   *Gotowe, gdy:* każdy warunek i skutek ma test, a osada bez reguł zachowuje się identycznie jak w etapie 3.
 

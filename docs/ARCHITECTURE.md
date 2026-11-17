@@ -189,6 +189,9 @@ Wygenerowanego kodu nie commitujemy w żadnym języku.
 99. **Zamknięta lista jako typy, nie jako filtr.** `Effect` jest enumem z listą parametrów, a `RuleSet` powstaje tylko z walidatora. Nie ma skutku, który dotyka nagród, punktacji albo fizyki świata, więc żadna reguła nie może tego zrobić; walidator nie musi szukać „złych” reguł, odrzuca wszystko, czego nie zna.
 100. **Odrzucenie zbiera wszystkie błędy.** Walidator i czytnik raportują każdy problem z nazwą (`RuleErrorCode`), indeksem reguły i polem, zamiast przerywać na pierwszym. Propozycja z modelu językowego (krok 4.6) dostanie pełną listę i może się poprawić za jednym razem.
 101. **Wersje reguł w tabeli `rule_set`.** Każdy wiersz to cały zestaw w kanonicznym JSON-ie z rodzicem i źródłem. Do bazy trafia tylko `RuleSet`, czyli zestaw po walidacji; przy odczycie przechodzi przez walidator jeszcze raz.
+102. **Warunki reguł czytane raz, na początku tury.** Pora roku i zapas w magazynach z początku tury decydują, które reguły obowiązują do jej końca. Reguła nie włącza się i nie wyłącza w środku tury, więc kolejność postaci na liście nie zmienia tego, czy reguła działa.
+103. **Reguły poza zapisem stanu.** `WorldState` nie niesie zestawu reguł; sędzia i kronika ustawiają go osobno przez `World.setRules`, bo reguły mają własną historię wersji. Licznik racji jest stanem postaci (`NpcState.rationWindow`, `rationTaken`), więc zapis zrobiony w środku okna racji wznawia się dokładnie. Starsze zapisy bez tych pól wczytują się z zerami.
+104. **Skutki reguł bez losowania.** Żaden skutek nie sięga po generator losowy świata; remisy rozstrzyga kolejność na liście postaci. Dzięki temu reguła, której warunek nie zachodzi, zostawia przebieg co do bajta taki sam jak bez reguł (test w `WorldInstitutionsTest`), a pary przebiegów sędziego różnią się tylko skutkami reguł.
 
 ## Co dochodzi później
 
