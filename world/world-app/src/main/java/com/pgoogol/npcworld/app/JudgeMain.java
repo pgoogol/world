@@ -21,7 +21,7 @@ import java.util.Locale;
  * <pre>
  * java -cp world-app.jar com.pgoogol.npcworld.app.JudgeMain --config config/stage-3.yaml
  *      --candidate rules.json [--current rules.json] [--at 1000] [--trial-ticks 2000]
- *      [--seeds 1,2,3,4,5,6,7,8] [--wins 6] [--min-gain 1.0]
+ *      [--seeds 1,2,3,4,5,6,7,8] [--max-losses 2] [--min-gain 1.0]
  * </pre>
  */
 public final class JudgeMain {
@@ -42,7 +42,7 @@ public final class JudgeMain {
         Judge.Settings settings = new Judge.Settings(
                 args.get("trial-ticks").map(Integer::parseInt).orElse(defaults.trialTicks()),
                 args.get("seeds").map(JudgeMain::seeds).orElse(defaults.seeds()),
-                args.get("wins").map(Integer::parseInt).orElse(defaults.winsNeeded()),
+                args.get("max-losses").map(Integer::parseInt).orElse(defaults.maxLosses()),
                 args.get("min-gain").map(Double::parseDouble).orElse(defaults.minMeanGain()));
 
         try (GrpcBrain brain = GrpcBrain.connect(config.brainAddress())) {
@@ -66,10 +66,10 @@ public final class JudgeMain {
                 System.out.printf(Locale.ROOT, "%6d  %13.2f  %15.2f  %+7.2f%n",
                         trial.seed(), trial.currentScore(), trial.candidateScore(), trial.gain());
             }
-            System.out.printf(Locale.ROOT, "Verdict: %s (candidate better in %d of %d pairs, mean gain %+.2f; "
-                            + "needs %d and %+.2f) in %.0f s%n",
-                    verdict.accepted() ? "accepted" : "rejected", verdict.wins(), verdict.trials().size(),
-                    verdict.meanGain(), settings.winsNeeded(), settings.minMeanGain(), seconds);
+            System.out.printf(Locale.ROOT, "Verdict: %s (candidate better in %d, worse in %d of %d pairs, mean gain %+.2f; "
+                            + "allowed %d worse, needs %+.2f) in %.0f s%n",
+                    verdict.accepted() ? "accepted" : "rejected", verdict.wins(), verdict.losses(), verdict.trials().size(),
+                    verdict.meanGain(), settings.maxLosses(), settings.minMeanGain(), seconds);
         }
     }
 

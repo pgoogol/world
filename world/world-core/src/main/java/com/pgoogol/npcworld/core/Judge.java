@@ -11,8 +11,9 @@ import java.util.stream.LongStream;
  * <p>From one saved state the judge runs pairs of trials: for every seed, the same state loaded twice,
  * reseeded with that seed, once under the current rules and once under the candidate. Both copies start
  * with the same brains and the same luck, so the difference within a pair comes from the rules. The
- * candidate wins when it scores higher in at least {@code winsNeeded} pairs and higher on average by at
- * least {@code minMeanGain}. The brains are frozen: they do not learn during a trial.
+ * candidate wins when it scores lower in at most {@code maxLosses} pairs and higher on average by at
+ * least {@code minMeanGain}. A tie is not a loss: a rule often matters only where its situation comes up,
+ * so many pairs end level. The brains are frozen: they do not learn during a trial.
  */
 public final class Judge {
 
@@ -25,15 +26,15 @@ public final class Judge {
         }
     }
 
-    public record Settings(int trialTicks, List<Long> seeds, int winsNeeded, double minMeanGain) {
+    public record Settings(int trialTicks, List<Long> seeds, int maxLosses, double minMeanGain) {
 
-        /** One year of 2000 ticks on 8 seeds; the candidate needs 6 wins and a mean gain of 1. */
-        public static final Settings DEFAULT = new Settings(2000, LongStream.rangeClosed(1, 8).boxed().toList(), 6, 1.0);
+        /** One year of 2000 ticks on 8 seeds; the candidate may lose at most 2 pairs and needs a mean gain of 1. */
+        public static final Settings DEFAULT = new Settings(2000, LongStream.rangeClosed(1, 8).boxed().toList(), 2, 1.0);
 
         public Settings {
             seeds = List.copyOf(seeds);
-            if (trialTicks < 1 || seeds.isEmpty() || winsNeeded < 0 || winsNeeded > seeds.size()) {
-                throw new IllegalArgumentException("A trial needs ticks, seeds and a reachable number of wins");
+            if (trialTicks < 1 || seeds.isEmpty() || maxLosses < 0) {
+                throw new IllegalArgumentException("A trial needs ticks, seeds and a non-negative number of losses");
             }
         }
     }
@@ -46,7 +47,7 @@ public final class Judge {
         }
     }
 
-    public record Verdict(boolean accepted, int wins, double meanGain, List<Trial> trials) {
+    public record Verdict(boolean accepted, int wins, int losses, double meanGain, List<Trial> trials) {
 
         public Verdict {
             trials = List.copyOf(trials);
@@ -66,18 +67,21 @@ public final class Judge {
     public Verdict judge(WorldState start, RuleSet current, RuleSet candidate) {
         List<Trial> trials = new ArrayList<>();
         int wins = 0;
+        int losses = 0;
         double totalGain = 0;
         for (long seed : settings.seeds()) {
             Trial trial = new Trial(seed, trial(start, current, seed), trial(start, candidate, seed));
             trials.add(trial);
             if (trial.gain() > 0) {
                 wins++;
+            } else if (trial.gain() < 0) {
+                losses++;
             }
             totalGain += trial.gain();
         }
         double meanGain = totalGain / trials.size();
-        boolean accepted = wins >= settings.winsNeeded() && meanGain >= settings.minMeanGain();
-        return new Verdict(accepted, wins, meanGain, trials);
+        boolean accepted = losses <= settings.maxLosses() && meanGain >= settings.minMeanGain();
+        return new Verdict(accepted, wins, losses, meanGain, trials);
     }
 
     /** The score of one copy of the settlement after a trial under the given rules. */

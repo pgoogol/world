@@ -233,6 +233,10 @@ public final class World {
         if (seasonChanged) {
             SeasonChanged event = new SeasonChanged(tick, next, tick / (4L * seasons.seasonTicks()));
             listeners.forEach(listener -> listener.onSeasonChanged(event));
+            if (!listeners.isEmpty()) {
+                SettlementCensus census = new SettlementCensus(tick, npcs.size(), storedFood());
+                listeners.forEach(listener -> listener.onSettlementCensus(census));
+            }
         }
 
         if (config.agingEnabled() && config.population().newbornOnOldAge()) {
@@ -615,8 +619,15 @@ public final class World {
             // A rule may only make births stricter; the validator already holds it to that.
             reserve = Math.max(reserve, birthReserve.intParam("per_npc"));
         }
-        if (fullest == null || stored < population.birthFoodCost() + reserve * living
-                || board.amount(fullest) < population.birthFoodCost()) {
+        if (fullest == null || board.amount(fullest) < population.birthFoodCost()) {
+            return;
+        }
+        if (stored < population.birthFoodCost() + reserve * living) {
+            if (stored >= population.birthFoodCost() + population.birthReservePerNpc() * living) {
+                // The world would allow this birth; the settlement's rule makes it wait.
+                // Births come after the clock moved on, like NpcBorn: the tick is the current one.
+                ruleApplied(tick, Effect.BIRTH_RESERVE, -1, 0);
+            }
             return;
         }
         board.setAmount(fullest, board.amount(fullest) - population.birthFoodCost());
@@ -739,7 +750,24 @@ public final class World {
         }
         long window = tick / ration.intParam("period_ticks");
         int taken = npc.rationWindow == window ? npc.rationTaken : 0;
-        return taken < ration.intParam("max_portions");
+        if (taken < ration.intParam("max_portions")) {
+            return true;
+        }
+        ruleApplied(Effect.RATION, npc.id, 1);
+        return false;
+    }
+
+    /** During the actions of a tick: the effect shows from the next tick on, like every event caused by actions. */
+    private void ruleApplied(Effect effect, int npcId, int amount) {
+        ruleApplied(tick + 1, effect, npcId, amount);
+    }
+
+    private void ruleApplied(long shownFrom, Effect effect, int npcId, int amount) {
+        if (listeners.isEmpty()) {
+            return;
+        }
+        RuleApplied event = new RuleApplied(shownFrom, effect, npcId, amount);
+        listeners.forEach(listener -> listener.onRuleApplied(event));
     }
 
     private void countRation(Npc npc) {
@@ -767,6 +795,7 @@ public final class World {
         if (moved > 0) {
             npc.food -= moved;
             board.setAmount(npc.position, board.amount(npc.position) + moved);
+            ruleApplied(Effect.DEPOSIT_SURPLUS, npc.id, moved);
         }
     }
 
@@ -796,6 +825,7 @@ public final class World {
                     giver.food--;
                     other.food++;
                     received.add(other);
+                    ruleApplied(Effect.SHARE_FOOD, giver.id, 1);
                     break;
                 }
             }

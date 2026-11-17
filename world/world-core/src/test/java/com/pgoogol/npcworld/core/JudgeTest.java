@@ -17,7 +17,7 @@ class JudgeTest {
     private static final Position STORE = new Position(3, 3);
     private static final Position WATER = new Position(4, 3);
     private static final PopulationConfig FINAL_DEATH = new PopulationConfig(true, false, 0, 0, 0, 0, 0);
-    private static final Judge.Settings SETTINGS = new Judge.Settings(300, List.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L), 6, 1.0);
+    private static final Judge.Settings SETTINGS = new Judge.Settings(300, List.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L), 2, 1.0);
 
     private static final RuleSet CLOSED_STORES = rules(new RuleDraft("ration",
             Map.of("max_portions", 0, "period_ticks", 10), Map.of()));
@@ -28,6 +28,7 @@ class JudgeTest {
 
         assertThat(verdict.accepted()).isFalse();
         assertThat(verdict.wins()).isZero();
+        assertThat(verdict.losses()).isEqualTo(8);
         assertThat(verdict.trials()).hasSize(8);
         assertThat(verdict.trials()).allSatisfy(trial -> {
             assertThat(trial.candidateScore()).isZero();          // nobody can eat: the settlement dies out
@@ -50,6 +51,19 @@ class JudgeTest {
 
         assertThat(verdict.accepted()).isFalse();
         assertThat(verdict.meanGain()).isZero();
+    }
+
+    @Test
+    void tiesAreNotLossesButAGainNeedsToBeBigEnough() {
+        Judge.Settings settings = new Judge.Settings(300, List.of(1L, 2L, 3L, 4L), 1, 1.0);
+        Judge judge = new Judge(config(), seed -> new Eater(), settings);
+
+        // Undoing closed stores helps everywhere: no losses, a big gain.
+        assertThat(judge.judge(settlementAt(100), CLOSED_STORES, RuleSet.EMPTY).accepted()).isTrue();
+        // The same rules: all ties, no gain.
+        Judge.Verdict level = judge.judge(settlementAt(100), RuleSet.EMPTY, RuleSet.EMPTY);
+        assertThat(level.losses()).isZero();
+        assertThat(level.accepted()).isFalse();
     }
 
     @Test

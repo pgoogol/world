@@ -231,6 +231,63 @@ class WorldInstitutionsTest {
         assertThat(world.npc(0).food).isZero();
     }
 
+    // --- events (step 4.5) ------------------------------------------------------------------------
+
+    @Test
+    void everyRuleThatActsIsHeard() {
+        World ration = oneNpcOnAStore(5, rules(rule("ration", Map.of("max_portions", 0, "period_ticks", 10))));
+        World surplus = oneNpcOnAStore(0, rules(rule("deposit_surplus", Map.of("keep", 1))));
+        surplus.npc(0).food = 3;
+        World share = twoNpcs(rules(rule("share_food", Map.of("giver_min", 2, "hunger_at_least", 70))));
+        share.npc(0).food = 2;
+        share.npc(1).hunger = 75;
+        World births = settlementWithStock(30, rules(BIRTHS, rule("birth_reserve", Map.of("per_npc", 20))));
+
+        List<RuleApplied> heard = new java.util.ArrayList<>();
+        for (World world : List.of(ration, surplus, share, births)) {
+            world.addListener(new WorldListener() {
+                @Override
+                public void onLifeEnded(LifeEnded event) {
+                }
+
+                @Override
+                public void onRuleApplied(RuleApplied event) {
+                    heard.add(event);
+                }
+            });
+        }
+        step(ration, Action.WITHDRAW);
+        stay(surplus, 1);
+        stay(share, 1);
+        stay(births, 1);
+
+        assertThat(heard).containsExactly(
+                new RuleApplied(1, com.pgoogol.npcworld.core.rules.Effect.RATION, 0, 1),
+                new RuleApplied(1, com.pgoogol.npcworld.core.rules.Effect.DEPOSIT_SURPLUS, 0, 2),
+                new RuleApplied(1, com.pgoogol.npcworld.core.rules.Effect.SHARE_FOOD, 0, 1),
+                new RuleApplied(1, com.pgoogol.npcworld.core.rules.Effect.BIRTH_RESERVE, -1, 0));
+    }
+
+    @Test
+    void aCensusComesWithEveryNewSeason() {
+        World world = oneNpcOnAStore(TestConfigs.emptyBoard().seasons(20), 7, RuleSet.EMPTY);
+        List<SettlementCensus> census = new java.util.ArrayList<>();
+        world.addListener(new WorldListener() {
+            @Override
+            public void onLifeEnded(LifeEnded event) {
+            }
+
+            @Override
+            public void onSettlementCensus(SettlementCensus event) {
+                census.add(event);
+            }
+        });
+
+        stay(world, 40);
+
+        assertThat(census).containsExactly(new SettlementCensus(20, 1, 7), new SettlementCensus(40, 1, 7));
+    }
+
     // --- without rules: stage 3 -------------------------------------------------------------------
 
     @Test

@@ -35,7 +35,7 @@ def main() -> int:
     parser.add_argument("--at", type=int, default=1000)
     parser.add_argument("--trial-ticks", type=int)
     parser.add_argument("--seeds")
-    parser.add_argument("--wins", type=int)
+    parser.add_argument("--max-losses", type=int)
     parser.add_argument("--min-gain", type=float)
     parser.add_argument("--set", action="append", default=[], dest="overrides")
     args = parser.parse_args()
@@ -55,7 +55,7 @@ def main() -> int:
                    "--candidate", str(args.candidate.resolve()), "--at", str(args.at)]
         if args.current:
             command += ["--current", str(args.current.resolve())]
-        for name in ("trial_ticks", "seeds", "wins", "min_gain"):
+        for name in ("trial_ticks", "seeds", "max_losses", "min_gain"):
             value = getattr(args, name)
             if value is not None:
                 command += ["--" + name.replace("_", "-"), str(value)]

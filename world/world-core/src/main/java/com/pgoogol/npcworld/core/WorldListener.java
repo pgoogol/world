@@ -22,4 +22,12 @@ public interface WorldListener {
 
     default void onBuildingCompleted(BuildingCompleted event) {
     }
+
+    /** Stage 4: at the start of every season. */
+    default void onSettlementCensus(SettlementCensus event) {
+    }
+
+    /** Stage 4: a rule of the settlement did something. */
+    default void onRuleApplied(RuleApplied event) {
+    }
 }
