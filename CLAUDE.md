@@ -7,13 +7,13 @@ Symulacja świata NPC: postacie startują bez żadnej wiedzy, uczą się metodą
 Przeczytaj je przed pierwszą zmianą w sesji:
 
 - `ROADMAP.md`: wszystkie etapy, status i kryteria ukończenia.
-- `docs/stage-1.md`, `docs/stage-2.md`, `docs/stage-3.md`: specyfikacje ukończonych etapów, parametry, kroki i wyniki odbioru.
-- `docs/stage-4.md`: plan bieżącego etapu z krokami. `docs/stage-5.md`, `docs/stage-6.md`: plany wstępne kolejnych etapów.
+- `docs/stage-1.md`, `docs/stage-2.md`, `docs/stage-3.md`, `docs/stage-4.md`: specyfikacje ukończonych etapów, parametry, kroki i wyniki odbioru.
+- `docs/stage-5.md`: plan wstępny bieżącego etapu, do doprecyzowania przed pierwszym krokiem. `docs/stage-6.md`: plan wstępny kolejnego.
 - `docs/ARCHITECTURE.md`: technologie, kontrakt gRPC i decyzje z uzasadnieniem.
 
 ## Jak pracujemy
 
-- Bieżący krok to pierwszy nieodhaczony krok w specyfikacji bieżącego etapu (etapy 1–3 są ukończone, bieżący to etap 4). Rób jeden krok naraz i kończ go dopiero, gdy spełnia warunek „Gotowe, gdy”.
+- Bieżący krok to pierwszy nieodhaczony krok w specyfikacji bieżącego etapu (etapy 1–4 są ukończone, bieżący to etap 5). Rób jeden krok naraz i kończ go dopiero, gdy spełnia warunek „Gotowe, gdy”.
 - Nie dokładaj niczego z późniejszych etapów (model językowy, Unity), dopóki `ROADMAP.md` ich nie odblokuje.
 - Gdy specyfikacja czegoś nie rozstrzyga, zajrzyj do sekcji „Do decyzji” w specyfikacji etapu. Przyjmij wartość domyślną i opisz wybór w podsumowaniu kroku.
 - Po każdym kroku uruchom testy obu części i odhacz krok. Nową decyzję albo zmianę kontraktu dopisz do `docs/ARCHITECTURE.md`.
@@ -140,8 +140,7 @@ uv run --group nn python scripts/best.py --name s3-r --set brain.network.skill_t
 Odebrana sieć etapu 3 leży w repozytorium jako `brain/models/stage-3-network.pt`. Pomiar na pięciu latach wymaga jej w katalogu danych, bo serwer szuka `network.pt`:
 
 ```
-New-Item -ItemType Directory -Force data\s3-z2-best; Copy-Item models\stage-3-network.pt data\s3-z2-best
-etwork.pt
+New-Item -ItemType Directory -Force data\s3-z2-best; Copy-Item models\stage-3-network.pt data\s3-z2-best\network.pt
 uv run --group nn python scripts/train.py --variant network --config ../config/stage-3.yaml --name s3-z2-best --data-dir data/s3-z2-best --evaluate --settlement
 uv run python scripts/winters.py --runs s3-z2-best-eval
 ```
@@ -165,6 +164,20 @@ Etap 4, sędzia reguł, w katalogu `brain/`. Skrypt sam startuje serwer mózgów
 ```
 uv run python scripts/judge.py --candidate ../config/rules/winter-ration-zero.json
 uv run python scripts/judge.py --candidate nowe.json --current obecne.json --at 1000 --seeds 1,2,3,4,5,6,7,8
+```
+
+Etap 4, ewolucja reguł, w katalogu `brain/`. Wymaga bazy z Docker Compose, a `--proposer model` także serwera LM Studio na porcie 1234 (sekcja `rules_model` w konfiguracji). Sieć musi leżeć w `brain/data/s3-z2-best/` (zob. pomiar odebranej sieci etapu 3):
+
+```
+uv run --group nn python scripts/evolve.py --variant network --data-dir data/s3-z2-best --rounds 15
+uv run --group nn python scripts/evolve.py --variant network --data-dir data/s3-z2-best --rounds 15 --proposer model
+uv run --group nn python scripts/judge.py --variant network --data-dir data/s3-z2-best --candidate ../config/rules/evolved-network.json
+```
+
+Przebieg ewolucji w oknie z panelem reguł. Mózg i adres muszą być te same co w przebiegu:
+
+```
+uv run --group nn python scripts/watch.py --run 8 --variant network --data-dir data/s3-z2-best --tps 100 --set brain.address=localhost:50328
 ```
 
 Windows potrafi zarezerwować zakresy portów (`netsh int ipv4 show excludedportrange protocol=tcp`). Gdy serwer mózgów nie może się podpiąć do 50051, dodaj do `train.py` i skryptów `--set brain.address=localhost:<wolny port>` (na przykład 50301), a do `brain.server` przekaż konfigurację z tym samym adresem.

@@ -159,6 +159,13 @@ class Ppo:
     def reseed(self, seed: int) -> None:
         self._generator.manual_seed(seed)
 
+    def luck(self):
+        """The state of the generator behind every draw, to replay the same luck later."""
+        return self._generator.get_state()
+
+    def restore_luck(self, luck) -> None:
+        self._generator.set_state(luck)
+
     def state(self) -> dict:
         return {"network": self.network.state_dict(), "optimizer": self.optimizer.state_dict(),
                 "generator": self._generator.get_state(), "updates": self.updates}

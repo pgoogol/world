@@ -87,6 +87,9 @@ class NetworkSettlement:
         # tick (train.py --episode-ticks with a fixed warm-up) gets these members back.
         self._checkpoint: tuple[int, dict[int, Member]] | None = None
         self._last_tick = -1
+        # Stage 4: a brain that does not learn starts every world with the same luck, so the same world
+        # played twice on one server gives the same run (the evolution's final comparison replays it).
+        self._first_luck = None
         self._finished: list[tuple[list[Step], float]] = []
         self._ticks_since_update = 0
         # How often each choice was taken since the last call of drain_choice_counts().
@@ -296,6 +299,10 @@ class NetworkSettlement:
         """Tick 0: a new world. What the NPCs of the previous one experienced still counts."""
         for npc_id in list(self.members):
             self._retire(npc_id)
+        if self._first_luck is None:
+            self._first_luck = self.ppo.luck()
+        elif not self._learning:
+            self.ppo.restore_luck(self._first_luck)
         self.warmup = self.warmup_for(self.learned_ticks)
         every = self._network.checkpoint_every_episodes
         if self._learning and every > 0 and self._save_path is not None and self.learned_ticks > 0:
