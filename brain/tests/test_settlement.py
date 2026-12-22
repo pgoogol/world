@@ -77,6 +77,31 @@ def test_show_mode_neither_learns_nor_keeps_experience():
     assert settlement.members[0].steps == []
 
 
+def test_brain_that_does_not_learn_plays_the_same_world_twice_the_same_way():
+    # Stage 4: the evolution's final comparison replays the main world from tick 0 on the same server.
+    settlement = NetworkSettlement(config(), learning=False)
+
+    def play():
+        actions = []
+        for tick in range(30):
+            views = [view(i, x=3 + i, thirst=tick) for i in range(4)]
+            actions += [a.action for a in settlement.step(request(tick, *views)).actions]
+        return actions
+
+    assert play() == play()
+
+
+def test_learning_brain_meets_every_world_with_new_luck():
+    settlement = NetworkSettlement(config(rollout=1000))
+    settlement.step(request(0, view(0)))
+    luck = settlement.ppo.luck()
+    settlement.step(request(1, view(0)))
+
+    settlement.step(request(0, view(0)))
+
+    assert not torch.equal(settlement.ppo.luck(), luck)
+
+
 def test_death_ends_the_piece_of_experience():
     settlement = NetworkSettlement(config(rollout=100))
     settlement.step(request(0, view(0)))

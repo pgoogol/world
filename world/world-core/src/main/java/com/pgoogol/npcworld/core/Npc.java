@@ -14,6 +14,8 @@ final class Npc {
     int generation;   // 0 for founders, one more than the NPC it replaced for newborns
     int food;         // stage 3: carried food portions
     int wood;         // stage 3: carried wood
+    long rationWindow = -1;  // stage 4: the ration window the NPC last took food from a store in
+    int rationTaken;         // stage 4: portions taken from stores in that window
 
     // Outcome of the previous action, reported to the brain with the next view.
     double reward;

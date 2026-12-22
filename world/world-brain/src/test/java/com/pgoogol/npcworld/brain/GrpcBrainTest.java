@@ -132,6 +132,57 @@ class GrpcBrainTest {
                 .isInstanceOf(BrainProtocolException.class);
     }
 
+    @Test
+    void mainWorldIsRunZeroWithoutAFork() throws Exception {
+        startBrain(GrpcBrainTest::stayFor);
+
+        brain.decide(0, List.of(view(0)));
+
+        assertThat(lastRequest.getRunId()).isZero();
+        assertThat(lastRequest.hasFork()).isFalse();
+    }
+
+    @Test
+    void aTrialForksOnItsFirstRequestOnly() throws Exception {
+        startBrain(GrpcBrainTest::stayFor);
+        GrpcBrain trial = brain.trial(5, 0, 77);
+
+        trial.decide(1000, List.of(view(0)));
+        assertThat(lastRequest.getRunId()).isEqualTo(5);
+        assertThat(lastRequest.getFork().getFromRunId()).isZero();
+        assertThat(lastRequest.getFork().getSeed()).isEqualTo(77);
+
+        trial.decide(1001, List.of(view(0)));
+        assertThat(lastRequest.hasFork()).isFalse();
+        trial.close();                                  // leaves the shared channel open
+        brain.decide(2, List.of(view(0)));
+        assertThat(lastRequest.getRunId()).isZero();
+    }
+
+    @Test
+    void finishedTrialsTravelWithTheNextRequestOfAnyRun() throws Exception {
+        startBrain(GrpcBrainTest::stayFor);
+        GrpcTrials trials = new GrpcTrials(brain);
+        var first = trials.forTrial(1);
+        var second = trials.forTrial(2);
+        first.decide(10, List.of(view(0)));
+        trials.finished(first);
+
+        second.decide(10, List.of(view(0)));
+        assertThat(lastRequest.getRunId()).isEqualTo(2);
+        assertThat(lastRequest.getFinishedRunIdsList()).containsExactly(1L);
+
+        brain.decide(3, List.of(view(0)));
+        assertThat(lastRequest.getFinishedRunIdsList()).isEmpty();
+    }
+
+    @Test
+    void runZeroCannotBeATrial() throws Exception {
+        startBrain(GrpcBrainTest::stayFor);
+
+        assertThatThrownBy(() -> brain.trial(0, 0, 1)).isInstanceOf(IllegalArgumentException.class);
+    }
+
     private void startBrain(Function<StepRequest, StepResponse> answer) throws Exception {
         String name = InProcessServerBuilder.generateName();
         server = InProcessServerBuilder.forName(name).directExecutor()

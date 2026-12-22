@@ -48,6 +48,10 @@ public final class ShowApp extends Application {
     private int seasonTicks;
     private long sampledTick = -1;
 
+    // Stage 4: the rules panel, text given by the chronicle for the tick on screen.
+    private final Label rules = new Label();
+    private java.util.function.LongFunction<String> rulesPanel;
+
     private GrpcBrain brain;
     private SimulationRunner runner;
     private long paintedTick = -1;
@@ -65,10 +69,13 @@ public final class ShowApp extends Application {
 
         // A world handed over by another program (a save loaded from the chronicle) goes first.
         World world = ShowMain.takePreloaded().orElseGet(() -> new World(config.world()));
+        ShowMain.Extras extras = ShowMain.takeExtras().orElse(null);
         seasonTicks = config.world().seasons().seasonTicks();
         world.addListener(endedLives::add);
         brain = GrpcBrain.connect(config.brainAddress());
-        runner = new SimulationRunner(new Simulation(world, brain), ticksPerSecond);
+        com.pgoogol.npcworld.core.Brain decides = extras != null ? extras.brain().apply(brain) : brain;
+        rulesPanel = extras != null ? extras.panel() : null;
+        runner = new SimulationRunner(new Simulation(world, decides), ticksPerSecond);
 
         WorldSnapshot first = runner.latest();
         int cell = BoardPainter.cellSize(first.width(), first.height());
@@ -79,7 +86,18 @@ public final class ShowApp extends Application {
         VBox side = seasonTicks > 0 ? new VBox(12, settlementChart(), status) : new VBox(12, lifeChart(), status);
         side.setPadding(new Insets(12));
         BorderPane root = new BorderPane(canvas);
-        root.setRight(side);
+        if (rulesPanel != null) {
+            // Stage 4: the rules get a column of their own, next to the settlement.
+            rules.setFont(Font.font("Monospaced", 12));
+            rules.setWrapText(true);
+            rules.setPrefWidth(440);
+            rules.setMaxWidth(440);
+            VBox rulesColumn = new VBox(rules);
+            rulesColumn.setPadding(new Insets(12));
+            root.setRight(new javafx.scene.layout.HBox(side, rulesColumn));
+        } else {
+            root.setRight(side);
+        }
         root.setPadding(new Insets(12));
 
         stage.setTitle(seasonTicks > 0 ? "NPC World: osada i pory roku" : "NPC World: mała osada");
@@ -111,6 +129,9 @@ public final class ShowApp extends Application {
             BoardPainter.paint(canvas.getGraphicsContext2D(), snapshot);
             status.setText(describe(snapshot));
             sampleSettlement(snapshot);
+            if (rulesPanel != null) {
+                rules.setText(rulesPanel.apply(snapshot.tick()));
+            }
         }
         runner.failure().ifPresent(failure ->
                 status.setText(describe(snapshot) + "\nSymulacja zatrzymana: " + failure.getMessage()));

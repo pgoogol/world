@@ -335,6 +335,7 @@ Sieć Z2 po 4,98 mln tur uczenia (`brain/models/stage-3-network.pt`), seed 42, d
 - **Osada przeżywa pięć zim i rośnie:** 37 narodzin, 30 zgonów ze starości i 4 inne zgony w pięć lat.
 - **Magazynuje i sieje sama.** Przed każdą zimą ma w magazynach 246–278 porcji, a zasiane albo dojrzałe pola są w 16 z 40 okien pomiaru. Świat nie nagradza ani jednego, ani drugiego.
 - **Wynik jest powtarzalny:** dwa pomiary tej sieci dały identyczne pliki statystyk i osady.
+- **Poza seedem 42 sieć nie przeżywa.** Pomiar po odbiorze (`scripts/seeds.py`, seedy 1–10): pięć zim na 1 z 10 plansz, kryterium na żadnej, mediana 0 postaci po pięciu latach. Kryterium etapu jest zdefiniowane na seedzie 42 i na nim jest spełnione, ale sieć wybrana spośród kilkudziesięciu kopii na jednej planszy nie uogólnia. Scenariusz z umiejętności przeżywa pięć zim na 10 z 11 plansz (po poprawce magazynów opisanej w `docs/stage-4.md`), dlatego etap 4 opiera się na nim.
 - **Uczenie dalej jest niestabilne.** Z 15 kopii Z2 kryterium spełnia jedna; sąsiednie kopie przeżywają 5 zim, ale kończą z 4 postaciami, albo przeżywają 3 zimy. Z1, ta sama sieć startowa bez progu KL, nie dała żadnej kopii z więcej niż jedną zimą. Etap 4 powinien zaczynać od tej konkretnej sieci, a nie od powtórzenia uczenia.
 
 ### 3.12 Widok

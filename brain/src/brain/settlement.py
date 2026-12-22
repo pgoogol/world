@@ -51,6 +51,7 @@ class NetworkSettlement:
     def __init__(self, config: BrainConfig, learning: bool = True, save_path: Path | None = None,
                  build: bool = True, load: bool = False):
         self._config = config
+        self._seed = config.seed
         self._network = config.network
         self._learning = learning
         self._save_path = save_path
@@ -86,6 +87,9 @@ class NetworkSettlement:
         # tick (train.py --episode-ticks with a fixed warm-up) gets these members back.
         self._checkpoint: tuple[int, dict[int, Member]] | None = None
         self._last_tick = -1
+        # Stage 4: a brain that does not learn starts every world with the same luck, so the same world
+        # played twice on one server gives the same run (the evolution's final comparison replays it).
+        self._first_luck = None
         self._finished: list[tuple[list[Step], float]] = []
         self._ticks_since_update = 0
         # How often each choice was taken since the last call of drain_choice_counts().
@@ -122,7 +126,7 @@ class NetworkSettlement:
             member = self.members.get(view.npc_id)
             if member is None:
                 member = self.members[view.npc_id] = Member(
-                    view.npc_id, npc_rng(self._config.seed, view.npc_id),
+                    view.npc_id, npc_rng(self._seed, view.npc_id),
                     PlaceMap(self._network.food_retry_ticks), tick)
             observation = view.observation
             if observation.season == WINTER and member.season != WINTER:
@@ -215,6 +219,23 @@ class NetworkSettlement:
         left = max(0.0, 1.0 - learned_ticks / network.warmup_decay_ticks)
         return int(network.warmup_ticks * left)
 
+    def freeze(self) -> None:
+        """Stage 4: a judge's trial: no learning, no warm-up, nothing saved."""
+        self._learning = False
+        self._guide = None
+        self._save_path = None
+        for member in self.members.values():
+            member.pending = None
+            member.steps = []
+        self._finished = []
+
+    def reseed(self, seed: int) -> None:
+        """Stage 4: the judge's copy draws from new streams; the network and what NPCs remember stay."""
+        self._seed = seed
+        self.ppo.reseed(seed)
+        for member in self.members.values():
+            member.rng = npc_rng(seed, member.npc_id)
+
     def save(self, path: Path | None = None) -> None:
         path = path or self._save_path
         if path is None:
@@ -278,6 +299,10 @@ class NetworkSettlement:
         """Tick 0: a new world. What the NPCs of the previous one experienced still counts."""
         for npc_id in list(self.members):
             self._retire(npc_id)
+        if self._first_luck is None:
+            self._first_luck = self.ppo.luck()
+        elif not self._learning:
+            self.ppo.restore_luck(self._first_luck)
         self.warmup = self.warmup_for(self.learned_ticks)
         every = self._network.checkpoint_every_episodes
         if self._learning and every > 0 and self._save_path is not None and self.learned_ticks > 0:

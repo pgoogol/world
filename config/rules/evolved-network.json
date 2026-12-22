@@ -1,0 +1,1 @@
+{"version": 2, "justification": "Found by 15 rounds of mutations on the settlement of the stage 3 network (run 8).", "rules": [{"effect": "shelter_priority", "params": {"order": "youngest"}}, {"effect": "deposit_surplus", "params": {"keep": 1}, "when": {"season": "autumn"}}]}

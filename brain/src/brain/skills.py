@@ -161,7 +161,7 @@ class Skills:
             room and s.near("stocked") is not None,
             obs.carried_food > 0 and cell == pb.CELL_EMPTY and s.here not in s.member.map.food_spots,
             self._can_build(s, "site_shelter"),
-            self._can_build(s, "site_store") and (s.near("site_store") is not None or self._stores_full(s)),
+            self._can_build(s, "site_store") and (s.near("site_store") is not None or self.stores_full(s)),
             s.near("shelter") is not None,
             True,
         ]
@@ -215,7 +215,7 @@ class Skills:
         return (s.near(kind) is not None or s.near("store") is not None or s.near("water") is not None
                 or s.cell == pb.CELL_EMPTY)
 
-    def _stores_full(self, s: Situation) -> bool:
+    def stores_full(self, s: Situation) -> bool:
         """A new store is worth starting only when the NPC knows none, or every one it knows is (nearly) full.
         A store whose stock the NPC has not seen counts as not full."""
         place_map = s.member.map

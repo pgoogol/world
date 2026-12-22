@@ -1,13 +1,13 @@
 # Roadmapa
 
-Każdy etap kończy się czymś, co widać w oknie albo na wykresie. Etapy 1–3 są ukończone, a ich specyfikacje zawierają wyniki odbioru. Etapy 4–6 mają plany wstępne, które doprecyzujemy po wynikach poprzednich.
+Każdy etap kończy się czymś, co widać w oknie albo na wykresie. Etapy 1–4 są ukończone, a ich specyfikacje zawierają wyniki odbioru. Etapy 5 i 6 mają plany wstępne, które doprecyzujemy po wynikach poprzednich.
 
 | Etap | Nazwa | Skala | Status |
 |---|---|---|---|
 | 1 | Mała osada | 5 postaci, plansza 20×20 | Ukończony |
 | 2 | Wspólna wiedza | 12 postaci, kolejne pokolenia | Ukończony |
 | 3 | Tworzenie świata | 20–50 postaci, plansza 64×64, pory roku | Ukończony |
-| 4 | Przepisywanie reguł | jak w etapie 3 | Planowany |
+| 4 | Przepisywanie reguł | jak w etapie 3 | Ukończony |
 | 5 | Relacje między osadami | 3–5 osad | Planowany |
 | 6 | Rywalizacja | wiele osad | Planowany |
 
@@ -92,7 +92,7 @@ Kroki i parametry: [docs/stage-3.md](docs/stage-3.md).
 | Ta sama sieć bez budowania | 0, wymiera w turze 1600 | 0 | 0 |
 | Scenariusz z samych umiejętności | 5 | 26 | 381–399 |
 
-Sieć wybiera spośród jedenastu umiejętności złożonych (pij, jedz, zbieraj, buduj, schroń się i inne). Uczyła się w programie, w którym scenariusz prowadził osadę coraz krócej, a potem już sama. Świat nagradza tylko przeżycie, jedzenie przy głodzie i przeżytą zimę, nie sadzenie, magazynowanie ani budowanie. Najtrudniejsze okazało się zakładanie budynków: działało dopiero wtedy, gdy umiejętność „buduj” sama chodziła po drewno i kończyła budynek. Uczenie jest niestabilne: kryterium spełnia jedna z kilkudziesięciu zapisanych kopii sieci, więc etap 4 startuje od tej konkretnej sieci.
+Sieć wybiera spośród jedenastu umiejętności złożonych (pij, jedz, zbieraj, buduj, schroń się i inne). Uczyła się w programie, w którym scenariusz prowadził osadę coraz krócej, a potem już sama. Świat nagradza tylko przeżycie, jedzenie przy głodzie i przeżytą zimę, nie sadzenie, magazynowanie ani budowanie. Najtrudniejsze okazało się zakładanie budynków: działało dopiero wtedy, gdy umiejętność „buduj” sama chodziła po drewno i kończyła budynek. Uczenie jest niestabilne: kryterium spełnia jedna z kilkudziesięciu zapisanych kopii sieci, i tylko na seedzie 42. Na dziesięciu innych planszach sieć przeżywa pięć zim raz, a scenariusz z umiejętności dziewięć razy, dlatego etap 4 zaczął od scenariusza.
 
 ![Okno trybu pokazu w etapie 3](docs/img/stage-3-show.png)
 
@@ -105,7 +105,11 @@ Osada sama poprawia swoje zasady i zostawia tylko te, które działają. Tu wrac
 - **Sędzia w Javie:** świat kopiuje bieżący stan, puszcza starą i nową regułę przez kilka sezonów i zostawia lepszą. Reguły nie mają dostępu do fizyki świata ani punktacji.
 - **Gotowe, gdy:** osada na poprawionych regułach radzi sobie lepiej niż na startowych, a próba zmiany punktacji kończy się odrzuceniem.
 
-Plan wstępny: [docs/stage-4.md](docs/stage-4.md).
+Etap ukończony; specyfikacja i wyniki: [docs/stage-4.md](docs/stage-4.md).
+
+Osada z siecią z etapu 3 znalazła losowymi mutacjami dwie reguły: najmłodsi mają pierwszeństwo w schronieniu, a jesienią każdy odkłada do magazynu wszystko ponad jedną porcję. Na niewidzianych ziarnach wygrywają z brakiem reguł w 7 z 8 par, średnio o 2,49 punktu. Scenariuszowi żadna reguła nie pomogła. Lokalny model językowy przegrał z mutacjami: sędzia odrzucił wszystkie jego propozycje.
+
+![Okno z panelem reguł w etapie 4](docs/img/stage-4-rules.png)
 
 ## Etap 5: Relacje między osadami
 

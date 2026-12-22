@@ -66,6 +66,18 @@ public final class ChronicleWriter implements WorldListener, AutoCloseable {
     }
 
     @Override
+    public void onSettlementCensus(com.pgoogol.npcworld.core.SettlementCensus event) {
+        add(new ChronicleEvent(event.tick(), "census", null, null, null, (long) event.storedFood(), null, null,
+                Integer.toString(event.population())));
+    }
+
+    @Override
+    public void onRuleApplied(com.pgoogol.npcworld.core.RuleApplied event) {
+        add(new ChronicleEvent(event.tick(), "rule", event.npcId() < 0 ? null : event.npcId(), null, null,
+                (long) event.amount(), null, null, event.effect().jsonName()));
+    }
+
+    @Override
     public void onFieldSown(FieldSown event) {
         add(new ChronicleEvent(event.tick(), "sown", event.npcId(), null, null, null,
                 event.position().x(), event.position().y(), null));
@@ -105,6 +117,20 @@ public final class ChronicleWriter implements WorldListener, AutoCloseable {
                 failure.compareAndSet(null, e);
             }
         });
+    }
+
+    /** Stage 4: waits until everything so far is in the database, so a summary read now sees it. */
+    public void sync() throws InterruptedException {
+        flush();
+        try {
+            writer.submit(() -> { }).get();
+        } catch (java.util.concurrent.ExecutionException e) {
+            throw new IllegalStateException("Writing the chronicle failed", e.getCause());
+        }
+        RuntimeException error = failure.get();
+        if (error != null) {
+            throw new IllegalStateException("Writing the chronicle failed", error);
+        }
     }
 
     @Override

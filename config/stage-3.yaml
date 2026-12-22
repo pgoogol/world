@@ -99,6 +99,16 @@ brain:
     food_retry_ticks: 60
     age_scale: 6000
 
+# Stage 4: the language model that proposes rules (LM Studio, a local server with the OpenAI API).
+rules_model:
+  base_url: http://localhost:1234/v1
+  model: google/gemma-4-12b-qat
+  timeout_seconds: 900      # a 12B model on the CPU writes about 1.4 tokens a second
+  temperature: 0.2
+  seed: 42
+  max_tokens: 800
+  reasoning_effort: none    # Gemma 4 thinks by default and "low" does not stop it; "none" does
+
 training:
   ticks: 10000              # five years
   stats_window: 250

@@ -58,6 +58,11 @@ class BrainGroup:
             self.save()
         return response
 
+    def freeze(self) -> None:
+        """Stage 4: a judge's trial saves nothing."""
+        self._save_path = None
+        self._save_every_ticks = 0
+
     def save(self) -> None:
         if self._save_path is not None:
             save_brains(self._save_path, self.brains)
